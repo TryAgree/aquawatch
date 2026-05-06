@@ -90,5 +90,5 @@
 > 阿恩在每次新階段開始時更新此區塊。
 
 **目前階段**：Phase 1（地基）
-**下一個任務**：T1.4 寫資料庫初始化腳本（建表 + seed demo user/池）
-**特別提醒**：T1.3 已完成（5 ORM models + 6 enums + 5 schemas + alembic async 骨架 + 9 tests 通過）。⚠️ §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。Async Query Conventions 已寫進 backend/MODULE.md，T2.1 寫 API 時請務必先讀。
+**下一個任務**：T1.5 模擬器 v1（可獨立執行的 CLI，產生「正常」水質資料 POST 至 `/readings`）
+**特別提醒**：T1.4 已完成（seed_db + reset_db + simulator 變 uv path package + profiles.py 日週期物理模型 + 19 tests 通過）。simulator 改為 src layout（[ARCH] 異動），CLI 入口在 `simulator/src/simulator/main.py`（T1.5 要實作）。`generate_normal_readings()` 已可被 backend 直接 import，T1.5 模擬器 CLI 也應 reuse。⚠️ §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。Async Query Conventions 已寫進 backend/MODULE.md，T2.1 寫 API 時請務必先讀。
