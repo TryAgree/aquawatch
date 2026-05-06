@@ -90,5 +90,5 @@
 > 阿恩在每次新階段開始時更新此區塊。
 
 **目前階段**：Phase 1（地基）
-**下一個任務**：T1.2 後端 FastAPI hello world + SQLite 連線
-**特別提醒**：T1.1 已完成（目錄骨架 + git init + ADR）。架構書已於 2026-05-06 修訂，套件管理鎖定 uv，目錄樹移除外層 `aquawatch/`，Phase 5/6 部分標為「拿到面試後執行」、T6.4 提前至 W3 末。
+**下一個任務**：T1.3 完成所有 SQLAlchemy models 與 Pydantic schemas
+**特別提醒**：T1.2 已完成（FastAPI 骨架 + SQLite async 連線 + /api/v1/health + 3 tests）。架構書已於 2026-05-06 修訂，套件管理鎖定 uv，目錄樹移除外層 `aquawatch/`，Phase 5/6 部分標為「拿到面試後執行」、T6.4 提前至 W3 末。
