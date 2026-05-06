@@ -90,5 +90,5 @@
 > 阿恩在每次新階段開始時更新此區塊。
 
 **目前階段**：Phase 2（核心 API）
-**下一個任務**：T2.2 `/readings` 寫入 + 查詢（含時間範圍）
-**特別提醒**：T2.1 已完成（4 個 ponds endpoint + IDOR 防線 + envelope handler + 14 tests，總計 79 通過）。`get_current_user` dep 與 envelope 已就緒，T2.2 沿用。⚠️ 已知歧異：§7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。Async Query Conventions 已有「具體應用範例」表，T2.2 寫 readings query 前再讀一次。
+**下一個任務**：T2.3 `/ponds/{id}/latest` 含 DO 預測
+**特別提醒**：T2.2 已完成（GET / POST single / POST batch 三 endpoint + tz-aware 守備 + atomic batch + EXPLAIN QUERY PLAN 索引守護 + 19 tests，總計 84 通過）。input/output datetime 不對稱處理寫進 schemas/reading.py 註解；ReadingRead 從 DB 回讀 naive datetime 自動補 UTC（SQLite 行為相容）。⚠️ 已知歧異：§7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。`_helpers.get_user_pond_or_404` 已抽出，T2.3 sequential。
