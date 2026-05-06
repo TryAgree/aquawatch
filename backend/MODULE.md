@@ -117,6 +117,17 @@ uv lock --upgrade                                # 升級 lockfile
 兩者根因相同：**async session 在無 greenlet 環境嘗試發 lazy SQL**。
 看到任一錯誤訊息 → 找最近的 `select(...)`，補上 `.options(selectinload(...))` 或 `.options(joinedload(...))`。
 
+### 具體應用：endpoint 設計時的 eager load 決策
+
+| Endpoint 類型 | 範例 | 是否 eager load |
+|--------------|------|----------------|
+| 列表（list） | `GET /ponds` | **不** eager load。回 `list[PondRead]`，PondRead 不含關聯欄位。一次 query 即可，無 N+1 風險 |
+| 詳情（detail） | `GET /ponds/{id}` | **不** eager load。Read schema 不含關聯欄位 → 沒必要載 |
+| 詳情含關聯 | `GET /ponds/{id}/latest`（T2.3） | eager load `selectinload(Pond.readings)`，response schema 才能 include 最新讀數 |
+| 詳情含 user 資訊 | `GET /alerts`（T2.4） | eager load `joinedload(Alert.pond).joinedload(Pond.user)`（多對一鏈，joinedload 一次 JOIN 完） |
+
+**規則**：response schema 含什麼關聯欄位，就 eager load 什麼。不為「以防萬一」過度 load，也絕不依賴 lazy（`lazy="raise_on_sql"` 下會炸）。
+
 ---
 
 ## 資料庫初始化
@@ -148,6 +159,34 @@ uv lock --upgrade                                # 升級 lockfile
 
 ---
 
+## 測試組織約定
+
+專案級規約（不只 Windows，跨平台都需要）。
+
+### 1. 多 testpaths 共存時 `tests/` 不放 `__init__.py`
+
+本專案 `backend/tests/` 與 `simulator/tests/` 兩個 test 目錄都掛在 backend 的 `pytest testpaths` 下。pytest 用 rootdir-relative 路徑為測試模組命名，**只要任一 `tests/` 含 `__init__.py`，pytest 就會嘗試把所有測試模組納入同一個 `tests` package**，導致 `ModuleNotFoundError: No module named 'tests.test_xxx'`。
+
+**規則**：`tests/` 目錄一律不放 `__init__.py`。子目錄（如 `tests/api/`）也不放。
+
+未來若新增第三個 package（例：`shared-libs/tests/`），照樣不放 `__init__.py`，testpaths 加入即可。
+
+### 2. 測試檔命名
+
+- 一律 `test_<module>.py`
+- 類別式測試命名 `Test<Class>:`（本專案目前都用函式式）
+
+### 3. 測試目錄分層
+
+| 測試類型 | 路徑 |
+|----------|------|
+| ORM / models 純資料層 | `tests/test_models.py` |
+| Service layer（T2.4 之後） | `tests/services/test_<service>.py` |
+| HTTP API endpoint | `tests/api/test_<resource>.py` |
+| Seed / DB 操作腳本 | `tests/test_seed.py` 等 |
+
+---
+
 ## Windows 環境踩雷紀錄
 
 未來踩到新雷往這加。
@@ -170,7 +209,22 @@ uv lock --upgrade                                # 升級 lockfile
 
 > **TODO(T6.4): logger 編碼問題** — 部署到 Linux container 時統一處理：在 `Dockerfile` / `render.yaml` 設 `PYTHONIOENCODING=utf-8`。Linux container console 預設 UTF-8，logger 中文會正確顯示。Windows 本地開發暫不修（PowerShell vs cmd vs Windows Terminal 行為各異，修了還會出新狀況；最終部署環境是 Linux 自然解決）。
 
-### 3. SQLite 檔案被 Windows process lock 後無法刪除
+### 3. uvicorn 舊 process 殘留導致改了 code 看不到效果
+
+**症狀**：剛剛改了 `main.py` 加新 router，啟動 uvicorn，瀏覽器仍看到舊版（404 / 找不到新 endpoint）。新 uvicorn log 顯示 `[Errno 10048] error while attempting to bind on address`。
+
+**根因**：之前在背景啟動的 uvicorn 沒被乾淨關閉（`kill $PID` 在 git-bash 下對 Windows native process 不總是有效），舊 process 仍佔 port，新 process 啟動後立即 shutdown，但 curl 連到的是舊 process。
+
+**對策**：
+
+```powershell
+# PowerShell 強制關掉指定 port 的 listener
+Get-NetTCPConnection -LocalPort 8000 -State Listen -EA 0 | %{ Stop-Process -Id $_.OwningProcess -Force -EA 0 }
+```
+
+或乾脆換個 port 啟動驗證（`--port 8770`）。長期解：不要在 git-bash 用 `&` 背景跑 uvicorn；用 PowerShell 的 `Start-Process` 或開另一個 terminal window。
+
+### 4. SQLite 檔案被 Windows process lock 後無法刪除
 
 **症狀**：`rm aquawatch.db` 回 `Device or resource busy`。
 

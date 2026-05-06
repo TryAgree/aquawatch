@@ -1,16 +1,21 @@
 """FastAPI 入口。參見 ARCHITECTURE.md §3.1、§6。
 
-本檔僅暴露 GET /api/v1/health。
-業務 router（ponds / readings / alerts / reports）於 Phase 2 起加入。
+T2.1 起掛載業務 router（ponds 為起點）。所有錯誤回應統一走
+{"error": {"code": "...", "message": "..."}} envelope（架構書 §6.1）。
 """
 
 import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.ponds import router as ponds_router
 from app.config import settings
 from app.database import engine
 
@@ -20,21 +25,18 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """應用啟動 / 關閉時的初始化動作。"""
-    # 設定 logging（依 settings.log_level）
     logging.basicConfig(
         level=settings.log_level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     logger.info("AquaWatch 啟動 (env=%s, log_level=%s)", settings.app_env, settings.log_level)
 
-    # 觸發 SQLite 檔案建立（async engine 首次連線即會落檔）
     async with engine.begin():
         pass
     logger.info("DB 連線成功 (url=%s)", settings.database_url)
 
     yield
 
-    # 關閉時釋放連線池
     await engine.dispose()
     logger.info("AquaWatch 結束")
 
@@ -47,6 +49,60 @@ app = FastAPI(
 )
 
 
+# ---------------------------------------------------------------------------
+# 全域 Exception Handlers — 統一 error envelope（架構書 §6.1）
+# 註冊順序必須在 include_router 之前，否則被覆蓋。
+# 由 tests/api/test_ponds.py::test_validation_error_returns_envelope_format 守護。
+# ---------------------------------------------------------------------------
+def _envelope(code: str, message: str, **extra: Any) -> dict[str, Any]:
+    """產生統一錯誤 envelope。"""
+    body: dict[str, Any] = {"code": code, "message": message}
+    body.update(extra)
+    return {"error": body}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """改寫 HTTPException 為 envelope 格式。
+
+    若 detail 已是 {"code","message"} 形態（業務碼自帶），直接包進 envelope；
+    否則生出通用 code（HTTP_<status>）。
+    """
+    detail = exc.detail
+    if isinstance(detail, dict) and "code" in detail and "message" in detail:
+        body = {"error": detail}
+    else:
+        body = _envelope(
+            code=f"HTTP_{exc.status_code}",
+            message=str(detail) if detail is not None else "",
+        )
+    return JSONResponse(status_code=exc.status_code, content=body)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """改寫 Pydantic 驗證錯誤為 envelope，保留 details 供 dev 除錯。"""
+    return JSONResponse(
+        status_code=422,
+        content=_envelope(
+            code="VALIDATION_ERROR",
+            message="Request payload failed validation",
+            details=exc.errors(),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Routers
+# ---------------------------------------------------------------------------
+app.include_router(ponds_router, prefix="/api/v1", tags=["ponds"])
+
+
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
 class HealthResponse(BaseModel):
     """/health 回應 schema。"""
 

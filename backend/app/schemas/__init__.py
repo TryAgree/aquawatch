@@ -2,7 +2,7 @@
 
 from app.schemas.alert import AlertBase, AlertCreate, AlertRead
 from app.schemas.daily_report import DailyReportBase, DailyReportCreate, DailyReportRead
-from app.schemas.pond import PondBase, PondCreate, PondRead
+from app.schemas.pond import PondBase, PondCreate, PondRead, PondUpdate
 from app.schemas.reading import ReadingBase, ReadingCreate, ReadingRead
 from app.schemas.user import UserBase, UserCreate, UserRead
 
@@ -16,6 +16,7 @@ __all__ = [
     "PondBase",
     "PondCreate",
     "PondRead",
+    "PondUpdate",
     "ReadingBase",
     "ReadingCreate",
     "ReadingRead",

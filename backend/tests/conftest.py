@@ -80,3 +80,32 @@ async def client_with_db(
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def client_with_demo_user(
+    test_engine: AsyncEngine,
+) -> AsyncIterator[AsyncClient]:
+    """同 client_with_db，但在啟動前先 seed 一個 username='demo' user。
+
+    用途：API 測試需要 get_current_user() 能找到 demo user，否則回 503。
+    每個 test function 獨立的 in-memory engine，無污染風險。
+    """
+    from app.models import User
+
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+
+    # 預先建立 demo user
+    async with session_factory() as session:
+        session.add(User(username="demo"))
+        await session.commit()
+
+    async def override_get_db() -> AsyncIterator[AsyncSession]:
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+    app.dependency_overrides.clear()
