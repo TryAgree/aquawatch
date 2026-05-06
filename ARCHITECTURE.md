@@ -227,7 +227,7 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | pond_id | INTEGER FK | |
 | triggered_at | DATETIME | UTC |
 | level | ENUM | **鎖定列舉**：`info` / `warning` / `critical` |
-| category | ENUM | **鎖定列舉**：`do_low` / `ph_abnormal` / `temp_high` / `disease_risk` / `anomaly`。<br>⚠️ §7.1 警報規則含 `temp_low`，目前 category 列舉沒有對應值，T2.4 實作警報引擎時需走 [ARCH] 修訂決定加 `temp_low` 或併入其他 category。 |
+| category | ENUM | **鎖定列舉（T2.4 修訂）**：`do_critical` / `do_warning` / `do_predicted` / `ph_abnormal` / `temp_high` / `temp_low` / `anomaly` / `disease_risk`。原 `do_low` 拆為三個更精細的 DO 類別（即時門檻 / 持續 10 分鐘 / 30 分鐘預測）。 |
 | message | TEXT | 中文說明 |
 | metric_snapshot | JSON | 觸發當下的數值 |
 | resolved_at | DATETIME NULL | UTC |
@@ -264,7 +264,7 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | POST | `/ponds/{id}/readings` | 推送單筆讀數（模擬器/感測器用） |
 | POST | `/ponds/{id}/readings/batch` | 批次寫入（atomic，最多 1000 筆/次）。模擬器與資料補登用 |
 | GET | `/ponds/{id}/risk` | 病害風險評分 |
-| GET | `/alerts?status=open\|all&level=...` | 警報列表 |
+| GET | `/alerts?status=open\|all&level=...&pond_id=N&since=<ISO8601>` | 警報列表（since 預設無限制；用於前端輪詢取增量） |
 | POST | `/alerts/{id}/resolve` | 標記已處理 |
 | GET | `/reports/daily?pond_id=&date=` | 取每日報表 |
 | POST | `/reports/daily/generate` | 手動觸發報表產生 |
@@ -313,7 +313,7 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | 類別 | 觸發條件 | 等級 |
 |------|---------|------|
 | `do_critical` | DO < 3.0 mg/L | critical |
-| `do_warning` | DO < 4.0 mg/L 持續 10 分鐘 | warning |
+| `do_warning` | DO < 4.0 mg/L **持續** 10 分鐘（10 分鐘內所有 readings 皆 < 4.0，且至少 3 筆樣本） | warning |
 | `do_predicted` | 線性外推 30 分內將跌破 4.0 | warning |
 | `ph_abnormal` | pH < 6.5 或 > 9.0 | warning |
 | `temp_high` | 溫度 > 32°C | warning |
@@ -321,8 +321,10 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | `anomaly` | Isolation Forest 判定離群 | info |
 
 ### 7.2 警報去抖動
-- 同類型警報 30 分鐘內只觸發一次。
-- `critical` 等級立即推播 LINE Notify，其他等級每小時彙整一次。
+- 同 `(pond_id, category)` 30 分鐘內只觸發一次（含 resolved 也算過去觸發過，避免一 resolve 就立刻重複觸發）。
+- 去抖動 cutoff 以 `reading.measured_at - 30min` 為錨點（不依賴 server now，避免時鐘漂移）。
+- **`critical` 等級穿透去抖動**：架構書 §1 痛點 #1 是凌晨缺氧暴斃，30 分鐘的去抖動限制 critical 等於警報系統「偽裝在保護」實際沒在保護。當蝦命關天，去抖動讓步。
+- `critical` 等級立即推播 LINE Notify（T5.1），其他等級每小時彙整一次（T5.x）。
 
 ---
 

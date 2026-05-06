@@ -27,15 +27,20 @@ class AlertLevel(enum.StrEnum):
 class AlertCategory(enum.StrEnum):
     """警報類別（架構書 §5.2 鎖定）。
 
-    ⚠️ §7.1 規則含 temp_low，但本列舉沒有對應值。
-    T2.4 警報引擎實作時需走 [ARCH] 修訂決定加 temp_low 或併入其他 category。
+    T2.4 修訂：原 do_low 拆為三個更精細的 DO 類別：
+    - do_critical：DO < 3.0（瞬時觸發，critical 等級，穿透去抖動）
+    - do_warning：DO < 4.0 連續 10 分鐘（持續判定，warning 等級）
+    - do_predicted：predict_do_30min < 4.0（預測警示，warning 等級）
     """
 
-    DO_LOW = "do_low"
+    DO_CRITICAL = "do_critical"
+    DO_WARNING = "do_warning"
+    DO_PREDICTED = "do_predicted"
     PH_ABNORMAL = "ph_abnormal"
     TEMP_HIGH = "temp_high"
-    DISEASE_RISK = "disease_risk"
-    ANOMALY = "anomaly"
+    TEMP_LOW = "temp_low"  # 新增（T2.4 [ARCH] 修訂）
+    ANOMALY = "anomaly"  # 占位：T4.2 Isolation Forest 才產生
+    DISEASE_RISK = "disease_risk"  # 占位：T4.3 規則引擎才產生
 
 
 class Alert(Base):

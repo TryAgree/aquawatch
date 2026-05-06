@@ -64,7 +64,7 @@ async def _seed_full_tree(session: AsyncSession) -> tuple[User, Pond]:
         pond_id=pond.id,
         triggered_at=datetime(2026, 5, 6, 0, 5, 0, tzinfo=UTC),
         level=AlertLevel.WARNING,
-        category=AlertCategory.DO_LOW,
+        category=AlertCategory.DO_CRITICAL,
         message="溶氧偏低",
         metric_snapshot={"do_mg_l": 3.8, "ph": 7.9, "temp_c": 28.4},
     )

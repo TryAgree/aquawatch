@@ -67,12 +67,15 @@
 
 所有 readings 的 `source` 欄位都是 `simulator`，與未來真實感測器資料 (`sensor`) 在 schema 上可區分（架構書 §5.2）。日週期使用物理模型而非 `random()`：DO/溫度/pH 高峰落在當地 15:00、低點 03:00–05:00（藻類光合作用 + 水體熱慣性），詳見 [`simulator/src/simulator/profiles.py`](simulator/src/simulator/profiles.py)。
 
+**剛跑完 `reset_db` 時的觀察視窗行為**：`/api/v1/ponds/{id}/latest` 回應的 `status.do_trend` 與 `status.predicted_do_30min` 可能為 `null`，因為這兩者需要「最後一筆 measured_at 往前 30 分鐘」內有歷史樣本。Seed 資料的 `measured_at` 對齊到 reset 執行時的「現在」往回推，但靜止狀態下沒有新讀數進來。等 simulator 跑 30+ 分鐘累積即時資料後即會恢復。**這不是 bug，是業務語意正確的反映**。
+
 ---
 
 ## Changelog
 
 格式：`[type] YYYY-MM-DD — 說明`。`[ARCH]` 代表異動 `ARCHITECTURE.md`。
 
+- `[ARCH]` 2026-05-07 — §5.2 alert.category 列舉重定義（原 `do_low` 拆為 `do_critical` / `do_warning` / `do_predicted`，新增 `temp_low`）；§6.2 `/alerts` 加 `?since=<ISO8601>` 參數；§7.1 補完 do_warning 持續判定（連續且 ≥ 3 筆樣本）；§7.2 補 critical 穿透去抖動的設計依據（架構書 §1 痛點 #1）。
 - `[ARCH]` 2026-05-07 — §6.2 新增 `POST /ponds/{id}/readings/batch`（最多 1000 筆/次，atomic）；補完 `?range&limit` 描述。
 - `[ARCH]` 2026-05-06 — §4 simulator 改為 src layout（`simulator/src/simulator/{__init__.py, profiles.py, main.py}`），並把原 `simulator.py` 改名 `main.py` 解決 flat layout 下 package/module 同名衝突。透過 uv path dependency 讓 backend 可 import。
 - `[ARCH]` 2026-05-06 — §5.2 標註所有 enum 欄位的鎖定列舉值（`pond.species` / `pond.status` / `reading.source` / `alert.level` / `alert.category`）。⚠️ 已記錄 §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉的歧異，待 T2.4 處理。
