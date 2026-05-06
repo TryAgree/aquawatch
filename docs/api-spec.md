@@ -165,6 +165,54 @@
 
 ---
 
+---
+
+## Endpoints — `/alerts`（T2.4）
+
+### `GET /api/v1/alerts`
+
+列出當前 user 的警報。JOIN Pond 守 user 隔離（IDOR）。
+
+- **Query 參數**：
+  - `status`：`open`（預設）/ `all`
+  - `level`：`info` / `warning` / `critical`，省略 = 所有等級
+  - `pond_id`：int，省略 = 所有池
+  - `since`：ISO 8601 datetime（含時區），只回 `triggered_at >= since`；用於前端輪詢取增量
+- **Response 200**：`AlertRead[]`，依 `triggered_at` 降序
+
+### `POST /api/v1/alerts/{id}/resolve`
+
+標記警報已處理（idempotent）。
+
+- **Response 200**：`AlertRead`
+- **Errors**：`404 ALERT_NOT_FOUND`（含 IDOR 防線）
+- **idempotent**：已 resolved 再呼叫仍 200，不重設 `resolved_at`
+
+### 警報觸發（自動）
+
+警報引擎在 `POST /readings` 與 `POST /readings/batch` 寫入時**同 transaction 觸發**：失敗整批 rollback（含 readings）。實作於 [`app/services/alert_engine.py`](../backend/app/services/alert_engine.py)。詳細規則表 + 訊息範本見 [`alert-rules.md`](alert-rules.md)。
+
+新增 error code：
+
+| code | HTTP | 說明 |
+|------|------|------|
+| `ALERT_NOT_FOUND` | 404 | `/alerts/{id}/resolve` 找不到，或他人 alert（IDOR） |
+| `READING_INTEGRITY_ERROR` | 422 | 單筆 readings 寫入時 DB 端 constraint 失敗（含警報引擎 raise） |
+
+---
+
+## Endpoints — `/ponds/{id}/latest` 行為更新（T2.4）
+
+`status.level` 計算邏輯改為：
+
+1. 若有 open alerts（`resolved_at IS NULL`）→ 回 `max(open_alerts.level)`（critical > warning > info）
+2. 否則 fallback 用 `compute_status_level(latest_reading.do_mg_l)`（T2.3 邏輯，DO 門檻硬規則）
+3. 兩者皆無 → `null`
+
+`status.warnings` 改為「open alerts 的 category list」，例：`["do_critical", "ph_abnormal"]`。
+
+---
+
 ## Schema 設計守則
 
 - **input vs output datetime 不對稱**：`ReadingCreate.measured_at` 嚴格拒 naive；`ReadingRead.measured_at` 從 DB 回讀時自動補 UTC（SQLite 行為相容；PG 上自動有 tzinfo 不需補）。詳見 `app/schemas/reading.py` 註解。

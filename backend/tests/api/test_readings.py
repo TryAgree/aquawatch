@@ -438,6 +438,97 @@ async def test_create_batch_atomic_on_db_error(
     assert len(list_resp.json()) == 1, "atomic 失敗：rollback 沒清乾淨"
 
 
+# ---------------------------------------------------------------------------
+# T2.4：警報觸發整合
+# ---------------------------------------------------------------------------
+async def test_post_reading_triggers_do_critical_alert(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """POST 一筆 DO=2.0 reading → 同 transaction 建一個 do_critical alert。"""
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    payload = _valid_reading_payload(do_mg_l=2.0)
+    resp = await client_with_demo_user.post(f"/api/v1/ponds/{pond_id}/readings", json=payload)
+    assert resp.status_code == 201
+
+    # 確認 alert 已寫入 DB
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        from app.models import Alert, AlertCategory
+
+        result = await session.execute(select(Alert).where(Alert.pond_id == pond_id))
+        alerts = result.scalars().all()
+        assert len(alerts) == 1
+        assert alerts[0].category == AlertCategory.DO_CRITICAL
+        assert "2.0" in alerts[0].message
+
+
+async def test_post_reading_suppresses_duplicate_within_30min(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """30 分鐘內同 (pond, ph_abnormal) 只觸發一次（去抖動）。
+
+    用 ph_abnormal 而非 do_critical，因為 critical 穿透去抖動。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    bad_ph = _valid_reading_payload(ph=10.0)
+    # 第一次：建 ph_abnormal alert
+    await client_with_demo_user.post(f"/api/v1/ponds/{pond_id}/readings", json=bad_ph)
+    # 第二次（相隔幾秒）：應被去抖動擋下
+    bad_ph2 = _valid_reading_payload(ph=10.5)
+    await client_with_demo_user.post(f"/api/v1/ponds/{pond_id}/readings", json=bad_ph2)
+
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        from app.models import Alert, AlertCategory
+
+        result = await session.execute(
+            select(Alert).where(
+                Alert.pond_id == pond_id,
+                Alert.category == AlertCategory.PH_ABNORMAL,
+            )
+        )
+        # 30 分鐘內只觸發一次
+        assert len(result.scalars().all()) == 1
+
+
+async def test_post_batch_triggers_alerts_atomic_with_readings(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """batch 內某筆 DO=2 → 觸發 do_critical；同 batch 內後續低 DO 被去抖動擋下。
+
+    批次內每筆獨立評估，但 (pond, category) 去抖動 set 在 batch 內逐筆累積（D5=A）。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    now = datetime.now(UTC)
+    readings = [
+        _valid_reading_payload(measured_at=now - timedelta(minutes=3), do_mg_l=2.0),
+        _valid_reading_payload(
+            measured_at=now - timedelta(minutes=2), do_mg_l=2.5
+        ),  # 同 batch 內第二筆 critical
+        _valid_reading_payload(measured_at=now - timedelta(minutes=1), do_mg_l=2.5),
+    ]
+    resp = await client_with_demo_user.post(
+        f"/api/v1/ponds/{pond_id}/readings/batch",
+        json={"readings": readings},
+    )
+    assert resp.status_code == 201
+    assert len(resp.json()) == 3  # 3 筆 readings 都寫入
+
+    # critical 穿透去抖動 → 同 batch 內 3 筆 critical 都建（critical bypass）
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        from app.models import Alert, AlertCategory
+
+        result = await session.execute(
+            select(Alert).where(
+                Alert.pond_id == pond_id,
+                Alert.category == AlertCategory.DO_CRITICAL,
+            )
+        )
+        critical_alerts = result.scalars().all()
+        assert len(critical_alerts) == 3, "critical 穿透去抖動：3 筆都應建立"
+
+
 async def test_create_batch_404_for_other_user_pond(
     client_with_demo_user: AsyncClient, test_engine: AsyncEngine
 ) -> None:

@@ -13,6 +13,11 @@
 - 易於單元測試 + 未來可被前端 / CLI 重用
 """
 
+from app.services.alert_engine import (
+    AlertCandidate,
+    ReadingSnapshot,
+    evaluate_reading,
+)
 from app.services.predictor import (
     DoTrend,
     ReadingPoint,
@@ -23,10 +28,13 @@ from app.services.predictor import (
 )
 
 __all__ = [
+    "AlertCandidate",
     "DoTrend",
     "ReadingPoint",
+    "ReadingSnapshot",
     "StatusLevel",
     "compute_do_trend",
     "compute_status_level",
+    "evaluate_reading",
     "predict_do_30min",
 ]

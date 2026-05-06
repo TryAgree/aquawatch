@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.alerts import router as alerts_router
 from app.api.ponds import router as ponds_router
 from app.api.readings import router as readings_router
 from app.api.status import router as status_router
@@ -107,6 +108,7 @@ async def validation_exception_handler(
 app.include_router(ponds_router, prefix="/api/v1", tags=["ponds"])
 app.include_router(readings_router, prefix="/api/v1", tags=["readings"])
 app.include_router(status_router, prefix="/api/v1", tags=["status"])
+app.include_router(alerts_router, prefix="/api/v1", tags=["alerts"])
 
 
 # ---------------------------------------------------------------------------

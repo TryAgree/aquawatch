@@ -164,6 +164,87 @@ async def test_latest_404_for_other_user_pond(
     assert resp.json()["error"]["code"] == "POND_NOT_FOUND"
 
 
+# ---------------------------------------------------------------------------
+# T2.4：alerts table 整合
+# ---------------------------------------------------------------------------
+async def test_latest_status_level_uses_open_alerts_max(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """有 open critical alert 時，status.level=critical（即使最後 reading DO=normal）。
+
+    這驗證 T2.4 整合：level 改讀 alerts table，不再單純依 DO-only 規則。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    now = datetime.now(UTC)
+    # 最後一筆 DO=7.0 normal，但 alerts table 有 open critical → level=critical
+    await _seed_readings(test_engine, pond_id, [(now - timedelta(minutes=1), 7.0)])
+
+    # 直接 seed 一個未 resolve 的 critical alert
+    from app.models import Alert, AlertCategory, AlertLevel
+
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        session.add(
+            Alert(
+                pond_id=pond_id,
+                triggered_at=now - timedelta(minutes=10),
+                level=AlertLevel.CRITICAL,
+                category=AlertCategory.DO_CRITICAL,
+                message="legacy critical",
+                metric_snapshot={},
+            )
+        )
+        await session.commit()
+
+    resp = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/latest")
+    body = resp.json()
+    assert body["status"]["level"] == "critical", "open critical 應蓋過 DO-only normal"
+    assert "do_critical" in body["status"]["warnings"]
+
+
+async def test_latest_warnings_lists_open_alert_categories(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """status.warnings 列出當前 open alerts 的 category；resolved 的不列。"""
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    now = datetime.now(UTC)
+    await _seed_readings(test_engine, pond_id, [(now - timedelta(minutes=1), 5.0)])
+
+    from app.models import Alert, AlertCategory, AlertLevel
+
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        # 1 個 open + 1 個 resolved
+        session.add_all(
+            [
+                Alert(
+                    pond_id=pond_id,
+                    triggered_at=now - timedelta(minutes=10),
+                    level=AlertLevel.WARNING,
+                    category=AlertCategory.PH_ABNORMAL,
+                    message="open ph",
+                    metric_snapshot={},
+                ),
+                Alert(
+                    pond_id=pond_id,
+                    triggered_at=now - timedelta(minutes=20),
+                    level=AlertLevel.WARNING,
+                    category=AlertCategory.TEMP_HIGH,
+                    message="resolved temp",
+                    metric_snapshot={},
+                    resolved_at=now - timedelta(minutes=5),
+                ),
+            ]
+        )
+        await session.commit()
+
+    resp = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/latest")
+    body = resp.json()
+    assert body["status"]["warnings"] == ["ph_abnormal"]
+    # 沒 critical 但有 warning → level=warning
+    assert body["status"]["level"] == "warning"
+
+
 async def test_latest_404_envelope_format(
     client_with_demo_user: AsyncClient,
 ) -> None:
