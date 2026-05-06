@@ -20,7 +20,8 @@ aquawatch-simulator = { path = "../simulator", editable = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+# 涵蓋 backend 與 simulator 兩個 package 的測試，一個 pytest 跑完所有
+testpaths = ["tests", "../simulator/tests"]
 
 [tool.ruff]
 line-length = 100

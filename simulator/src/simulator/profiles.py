@@ -32,23 +32,23 @@ LOCAL_TZ = timezone(timedelta(hours=8))
 # TODO(T4.3): 病害規則建立後重新校準
 SPECIES_OFFSETS: dict[str, dict[str, float]] = {
     "white_shrimp": {"do": -0.5, "temp": +0.5},  # 高密度耗氧、偏好溫水
-    "tilapia":      {"do": +0.3, "temp":  0.0},  # 耐缺氧、廣溫
-    "grouper":      {"do": -0.2, "temp": -1.0},  # 海水魚、偏好涼水
-    "milkfish":     {"do":  0.0, "temp": +1.0},  # 熱帶魚、耐溫變
-    "sea_bass":     {"do": -0.3, "temp": -0.5},  # 半海水、中等需氧
-    "other":        {"do":  0.0, "temp":  0.0},  # 預設
+    "tilapia": {"do": +0.3, "temp": 0.0},  # 耐缺氧、廣溫
+    "grouper": {"do": -0.2, "temp": -1.0},  # 海水魚、偏好涼水
+    "milkfish": {"do": 0.0, "temp": +1.0},  # 熱帶魚、耐溫變
+    "sea_bass": {"do": -0.3, "temp": -0.5},  # 半海水、中等需氧
+    "other": {"do": 0.0, "temp": 0.0},  # 預設
 }
 
 # 日週期參數（中心值與振幅）。
-_DO_CENTER = 7.5      # mg/L
-_DO_AMPLITUDE = 2.5   # ±2.5 → 範圍 5.0~10.0
-_TEMP_CENTER = 27.0   # °C
-_TEMP_AMPLITUDE = 1.5 # ±1.5 → 範圍 25.5~28.5
+_DO_CENTER = 7.5  # mg/L
+_DO_AMPLITUDE = 2.5  # ±2.5 → 範圍 5.0~10.0
+_TEMP_CENTER = 27.0  # °C
+_TEMP_AMPLITUDE = 1.5  # ±1.5 → 範圍 25.5~28.5
 _PH_CENTER = 8.0
 _PH_AMPLITUDE = 0.25  # ±0.25 → 範圍 7.75~8.25
-_DO_PEAK_HOUR = 15    # 高峰小時（local time）
+_DO_PEAK_HOUR = 15  # 高峰小時（local time）
 _TEMP_PEAK_HOUR = 15
-_PH_PEAK_HOUR = 15    # 與 DO 連動
+_PH_PEAK_HOUR = 15  # 與 DO 連動
 
 # 噪音標準差。常態分布 → 大多數樣本落在 ±2σ 內。
 _DO_NOISE_SIGMA = 0.15
@@ -81,6 +81,58 @@ def _to_local_hour(t_utc: datetime) -> float:
     return local.hour + local.minute / 60.0 + local.second / 3600.0
 
 
+def compute_water_quality(
+    t: datetime,
+    species: str,
+    salinity_baseline: float | None,
+    rng: random.Random,
+) -> WaterQualityPoint:
+    """計算單一時間點的水質讀數（純函式，不維護內部狀態）。
+
+    供 `generate_normal_readings()`（歷史批次）與 `streaming.py`
+    （即時串流）共用，避免兩處重複實作日週期物理模型。
+
+    Args:
+        t: 量測時間（UTC，必帶 tzinfo）
+        species: 物種代碼，需在 SPECIES_OFFSETS 內
+        salinity_baseline: 鹽度基準（ppt）；None 代表淡水
+        rng: 隨機數生成器（呼叫端控制種子，影響 noise 確定性）
+
+    Raises:
+        ValueError: t 缺 tzinfo 或 species 未知
+    """
+    if t.tzinfo is None:
+        raise ValueError("t 必須帶 tzinfo（UTC）")
+    if species not in SPECIES_OFFSETS:
+        raise ValueError(f"未知物種 {species!r}；合法值：{sorted(SPECIES_OFFSETS.keys())}")
+
+    offsets = SPECIES_OFFSETS[species]
+    h = _to_local_hour(t)
+    do = (
+        _diurnal(h, _DO_CENTER, _DO_AMPLITUDE, _DO_PEAK_HOUR)
+        + offsets["do"]
+        + rng.gauss(0, _DO_NOISE_SIGMA)
+    )
+    temp = (
+        _diurnal(h, _TEMP_CENTER, _TEMP_AMPLITUDE, _TEMP_PEAK_HOUR)
+        + offsets["temp"]
+        + rng.gauss(0, _TEMP_NOISE_SIGMA)
+    )
+    ph = _diurnal(h, _PH_CENTER, _PH_AMPLITUDE, _PH_PEAK_HOUR) + rng.gauss(0, _PH_NOISE_SIGMA)
+    if salinity_baseline is None:
+        sal: float | None = None
+    else:
+        sal = salinity_baseline + rng.gauss(0, salinity_baseline * _SAL_NOISE_SIGMA_RATIO)
+
+    return WaterQualityPoint(
+        measured_at=t,
+        do_mg_l=round(do, 2),
+        ph=round(ph, 2),
+        temp_c=round(temp, 2),
+        salinity_ppt=round(sal, 2) if sal is not None else None,
+    )
+
+
 def generate_normal_readings(
     start: datetime,
     end: datetime,
@@ -90,6 +142,8 @@ def generate_normal_readings(
     rng_seed: int = 42,
 ) -> Iterator[WaterQualityPoint]:
     """產生 [start, end) 期間、每 interval_minutes 一筆的「正常」水質讀數。
+
+    歷史批次模式：用於 seed_db。即時串流請改用 streaming.py。
 
     Args:
         start: 起始時間（UTC，必帶 tzinfo）
@@ -107,43 +161,10 @@ def generate_normal_readings(
     """
     if start.tzinfo is None or end.tzinfo is None:
         raise ValueError("start / end 必須帶 tzinfo")
-    if species not in SPECIES_OFFSETS:
-        raise ValueError(
-            f"未知物種 {species!r}；合法值：{sorted(SPECIES_OFFSETS.keys())}"
-        )
 
-    offsets = SPECIES_OFFSETS[species]
     rng = random.Random(rng_seed)
     step = timedelta(minutes=interval_minutes)
     t = start
     while t < end:
-        h = _to_local_hour(t)
-        do = (
-            _diurnal(h, _DO_CENTER, _DO_AMPLITUDE, _DO_PEAK_HOUR)
-            + offsets["do"]
-            + rng.gauss(0, _DO_NOISE_SIGMA)
-        )
-        temp = (
-            _diurnal(h, _TEMP_CENTER, _TEMP_AMPLITUDE, _TEMP_PEAK_HOUR)
-            + offsets["temp"]
-            + rng.gauss(0, _TEMP_NOISE_SIGMA)
-        )
-        ph = (
-            _diurnal(h, _PH_CENTER, _PH_AMPLITUDE, _PH_PEAK_HOUR)
-            + rng.gauss(0, _PH_NOISE_SIGMA)
-        )
-        if salinity_baseline is None:
-            sal: float | None = None
-        else:
-            sal = salinity_baseline + rng.gauss(
-                0, salinity_baseline * _SAL_NOISE_SIGMA_RATIO
-            )
-
-        yield WaterQualityPoint(
-            measured_at=t,
-            do_mg_l=round(do, 2),
-            ph=round(ph, 2),
-            temp_c=round(temp, 2),
-            salinity_ppt=round(sal, 2) if sal is not None else None,
-        )
+        yield compute_water_quality(t, species, salinity_baseline, rng)
         t += step

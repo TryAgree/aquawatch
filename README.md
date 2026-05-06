@@ -47,6 +47,7 @@
 所有架構層級的決策記錄於 [`docs/decisions/`](docs/decisions/)（ADR）。
 
 - [ADR-0001: Record architecture decisions](docs/decisions/0001-record-architecture-decisions.md)
+- [ADR-0002: src layout for Python packages](docs/decisions/0002-src-layout-for-python-packages.md)
 
 ---
 

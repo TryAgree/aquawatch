@@ -168,6 +168,8 @@ uv lock --upgrade                                # 升級 lockfile
 
 **對策**：CLI 對使用者的訊息（`print()`）寫純 ASCII 英文。Logger 記錄可保留中文（記到檔案會正確，console 顯示亂碼但不影響程式邏輯）。
 
+> **TODO(T6.4): logger 編碼問題** — 部署到 Linux container 時統一處理：在 `Dockerfile` / `render.yaml` 設 `PYTHONIOENCODING=utf-8`。Linux container console 預設 UTF-8，logger 中文會正確顯示。Windows 本地開發暫不修（PowerShell vs cmd vs Windows Terminal 行為各異，修了還會出新狀況；最終部署環境是 Linux 自然解決）。
+
 ### 3. SQLite 檔案被 Windows process lock 後無法刪除
 
 **症狀**：`rm aquawatch.db` 回 `Device or resource busy`。

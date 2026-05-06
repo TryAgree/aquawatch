@@ -56,6 +56,7 @@ async def reset(target_engine: AsyncEngine, with_seed: bool = True) -> SeedResul
         return None
 
     # 用 target_engine 對應的 session（測試時 SessionLocal 不適用，但 CLI 模式 OK）
+    # TODO(T2.x): service layer 成形後重構 session 處理（統一 session factory 注入）
     if target_engine is engine:
         session_ctx = SessionLocal()
     else:
