@@ -1,1 +1,25 @@
-"""TODO: backend.app.schemas 套件初始化（Pydantic v2）。參見 ARCHITECTURE.md §3.1、§6。"""
+"""Pydantic schemas 集中匯出。"""
+
+from app.schemas.alert import AlertBase, AlertCreate, AlertRead
+from app.schemas.daily_report import DailyReportBase, DailyReportCreate, DailyReportRead
+from app.schemas.pond import PondBase, PondCreate, PondRead
+from app.schemas.reading import ReadingBase, ReadingCreate, ReadingRead
+from app.schemas.user import UserBase, UserCreate, UserRead
+
+__all__ = [
+    "AlertBase",
+    "AlertCreate",
+    "AlertRead",
+    "DailyReportBase",
+    "DailyReportCreate",
+    "DailyReportRead",
+    "PondBase",
+    "PondCreate",
+    "PondRead",
+    "ReadingBase",
+    "ReadingCreate",
+    "ReadingRead",
+    "UserBase",
+    "UserCreate",
+    "UserRead",
+]

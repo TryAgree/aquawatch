@@ -39,6 +39,14 @@ uv run ruff check .                              # 檢查
 uv run ruff check . --fix                        # 自動修
 uv run ruff format .                             # 格式化
 
+# 資料庫
+uv run python -m app.init_db                     # 建表（dev / 一鍵起步用，冪等）
+uv run alembic current                           # 顯示當前 migration revision
+uv run alembic history                           # 列出所有 migration
+uv run alembic check                             # 比對 metadata 與 DB schema
+uv run alembic revision --autogenerate -m "..."  # 產生 migration（T1.4 之後才用）
+uv run alembic upgrade head                      # 套用所有 pending migration
+
 # 依賴管理
 uv add <package>                                 # 新增 runtime 依賴
 uv add --dev <package>                           # 新增 dev 依賴
@@ -58,6 +66,50 @@ uv lock --upgrade                                # 升級 lockfile
 6. **環境變數**：透過 `app/config.py` 讀取，不在程式中寫死 token / 密鑰。
 7. **API 路徑**：複數名詞（`/ponds`，不是 `/pond`），統一前綴 `/api/v1`。
 8. **commit 前**：`uv run ruff check .` + `uv run pytest` 必須通過。
+
+---
+
+## Async Query Conventions（金科玉律）
+
+本專案 ORM 全面採用 SQLAlchemy 2.0 async + `lazy="raise_on_sql"` 嚴格模式。
+任何違反以下規則會在 runtime 噴 `InvalidRequestError: ... is not available due to lazy='raise_on_sql'`，**測試時 `tests/test_models.py::test_lazy_load_raises_without_eager` 會抓到**。
+
+### 規則
+
+1. **所有跨關聯 query 必須顯式 eager load**：
+   ```python
+   # ✅ 正確
+   pond = (await session.execute(
+       select(Pond).where(Pond.id == 1).options(
+           selectinload(Pond.readings),
+           selectinload(Pond.alerts),
+       )
+   )).scalar_one()
+
+   # ❌ 錯誤：runtime 會噴 InvalidRequestError
+   pond = (await session.execute(select(Pond).where(Pond.id == 1))).scalar_one()
+   _ = pond.readings
+   ```
+
+2. **不可在 `commit` / `refresh` 後讀取未預先 load 的關聯**：
+   `expire_on_commit=False` 已關閉自動 expire，但仍不會自動 lazy load 關聯。
+
+3. **eager load 策略選擇**：
+   - 一對多／多對多 → `selectinload`（額外發 IN query，無 cartesian product）
+   - 一對一／多對一 → `joinedload`（同 query JOIN，省一次往返）
+
+4. **N+1 防線**：每個 endpoint 開發時，跑 `engine.echo=True` 觀察實際 SQL，確認 query 數量符合預期。
+
+5. **scope**：以上規則只適用於 web request handler 與背景 service。一次性 script（如 `init_db.py`）不需嚴格遵守，但仍建議顯式 load 以保持風格一致。
+
+### 違反時的錯誤訊息範例
+
+```
+sqlalchemy.exc.InvalidRequestError:
+'Pond.readings' is not available due to lazy='raise_on_sql'
+```
+
+看到這個訊息 → 找最近的 `select(...)`，補上 `.options(selectinload(...))`。
 
 ---
 

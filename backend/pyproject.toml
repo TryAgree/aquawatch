@@ -5,6 +5,7 @@ description = "AquaWatch backend - water quality monitoring API"
 requires-python = ">=3.11"
 dependencies = [
     "aiosqlite>=0.22.1",
+    "alembic>=1.18.4",
     "fastapi>=0.136.1",
     "pydantic-settings>=2.14.0",
     "sqlalchemy>=2.0",
