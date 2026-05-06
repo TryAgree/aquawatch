@@ -90,5 +90,5 @@
 > 阿恩在每次新階段開始時更新此區塊。
 
 **目前階段**：Phase 2（核心 API）
-**下一個任務**：T2.3 `/ponds/{id}/latest` 含 DO 預測
-**特別提醒**：T2.2 已完成（GET / POST single / POST batch 三 endpoint + tz-aware 守備 + atomic batch + EXPLAIN QUERY PLAN 索引守護 + 19 tests，總計 84 通過）。input/output datetime 不對稱處理寫進 schemas/reading.py 註解；ReadingRead 從 DB 回讀 naive datetime 自動補 UTC（SQLite 行為相容）。⚠️ 已知歧異：§7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。`_helpers.get_user_pond_or_404` 已抽出，T2.3 sequential。
+**下一個任務**：T2.4 警報引擎 v1（即時門檻）+ alerts API
+**特別提醒**：T2.3 已完成（`/ponds/{id}/latest` + DO 線性回歸預測 + service 層起手 + 20 tests，總計 103 通過）。`app/services/predictor.py` 是純函式 service 範本，T2.4 alert_engine / T4.2 anomaly_detector / T4.3 disease_risk 都應follow 同模式（不接 Session、時鐘獨立、自我守備）。⚠️ T2.4 開工時必處理：§7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，需走 [ARCH] 修訂；status.level 目前用 DO-only 硬規則（status.py / predictor.py 都標了 `TODO(T2.4)`），T2.4 後改讀 alerts table 最高等級。`get_user_pond_or_404` helper 已就緒。
