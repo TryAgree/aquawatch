@@ -90,5 +90,5 @@
 > 阿恩在每次新階段開始時更新此區塊。
 
 **目前階段**：Phase 1（地基）
-**下一個任務**：T1.3 完成所有 SQLAlchemy models 與 Pydantic schemas
-**特別提醒**：T1.2 已完成（FastAPI 骨架 + SQLite async 連線 + /api/v1/health + 3 tests）。架構書已於 2026-05-06 修訂，套件管理鎖定 uv，目錄樹移除外層 `aquawatch/`，Phase 5/6 部分標為「拿到面試後執行」、T6.4 提前至 W3 末。
+**下一個任務**：T1.4 寫資料庫初始化腳本（建表 + seed demo user/池）
+**特別提醒**：T1.3 已完成（5 ORM models + 6 enums + 5 schemas + alembic async 骨架 + 9 tests 通過）。⚠️ §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。Async Query Conventions 已寫進 backend/MODULE.md，T2.1 寫 API 時請務必先讀。
