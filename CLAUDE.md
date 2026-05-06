@@ -89,6 +89,6 @@
 
 > 阿恩在每次新階段開始時更新此區塊。
 
-**目前階段**：Phase 1（地基）
-**下一個任務**：T1.5 模擬器 v1（可獨立執行的 CLI，產生「正常」水質資料 POST 至 `/readings`）
-**特別提醒**：T1.4 已完成（seed_db + reset_db + simulator 變 uv path package + profiles.py 日週期物理模型 + 19 tests 通過）。simulator 改為 src layout（[ARCH] 異動），CLI 入口在 `simulator/src/simulator/main.py`（T1.5 要實作）。`generate_normal_readings()` 已可被 backend 直接 import，T1.5 模擬器 CLI 也應 reuse。⚠️ §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。Async Query Conventions 已寫進 backend/MODULE.md，T2.1 寫 API 時請務必先讀。
+**目前階段**：Phase 1 完成 → Phase 2（核心 API）起點
+**下一個任務**：T2.1 `/ponds` CRUD
+**特別提醒**：T1.5 已完成（simulator CLI + 三 sink + 32 tests，總計 51 通過 / 9.8 秒）。Phase 1 全數結束。**T2.1 開工前務必先讀 `backend/MODULE.md` 的「Async Query Conventions」章節**（這是 API endpoint 開發的金科玉律）。⚠️ 已知歧異：§7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉缺對應值，T2.4 警報引擎實作時需走 [ARCH] 修訂。
