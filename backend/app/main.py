@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.ponds import router as ponds_router
 from app.api.readings import router as readings_router
+from app.api.status import router as status_router
 from app.config import settings
 from app.database import engine
 
@@ -105,6 +106,7 @@ async def validation_exception_handler(
 # ---------------------------------------------------------------------------
 app.include_router(ponds_router, prefix="/api/v1", tags=["ponds"])
 app.include_router(readings_router, prefix="/api/v1", tags=["readings"])
+app.include_router(status_router, prefix="/api/v1", tags=["status"])
 
 
 # ---------------------------------------------------------------------------

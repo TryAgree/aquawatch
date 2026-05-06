@@ -174,6 +174,36 @@ ORDER BY measured_at DESC LIMIT 10;
 
 ---
 
+## Service 層約定
+
+`app/services/` 為純函式商業邏輯層。
+
+### 規則
+
+1. **純函式優先**：盡量寫成 stateless function，輸入純資料（tuple / dataclass / list），輸出純資料 / 純值
+2. **不依賴 SQLAlchemy Session**：service 函式不接 `AsyncSession` 參數；ORM 物件由 router 端抽出純資料後再傳入。便於單元測試 + 未來在 worker / CLI / 前端重用
+3. **時鐘獨立**：演算法的 cutoff 用「資料端時間錨點」（如最後一筆 `measured_at`）而非 `datetime.now()`，避免 sensor / server 時鐘漂移造成的 silent bug
+4. **自我守備**：函式對 None / 空序列等邊界輸入要自我守備（回 None 或預設值），不依賴呼叫端紀律
+
+### 範例
+
+```python
+# ✅ service 層（app/services/predictor.py）
+def predict_do_30min(readings: Sequence[tuple[datetime, float]]) -> float | None:
+    if len(readings) < 2:
+        return None
+    ...
+
+# ✅ router 端抽資料後呼叫
+points = [(r.measured_at, r.do_mg_l) for r in orm_readings]
+prediction = predict_do_30min(points)
+
+# ❌ 錯誤：service 直接吃 ORM Session
+async def predict_do_30min(db: AsyncSession, pond_id: int) -> float | None: ...
+```
+
+---
+
 ## 測試組織約定
 
 專案級規約（不只 Windows，跨平台都需要）。

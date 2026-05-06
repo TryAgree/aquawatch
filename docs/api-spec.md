@@ -126,6 +126,45 @@
 
 ---
 
+---
+
+## Endpoints — `/ponds/{id}/latest`（T2.3）
+
+最新讀數 + DO 預測 + 趨勢 + 狀態等級。
+
+- **Response 200**：`LatestResponse`，嚴守架構書 §6.3 結構：
+  ```json
+  {
+    "pond_id": 1,
+    "measured_at": "2026-05-06T10:23:00Z",
+    "metrics": { "do_mg_l": 5.8, "ph": 7.9, "temp_c": 28.4 },
+    "status": {
+      "level": "normal",
+      "do_trend": "stable",
+      "predicted_do_30min": 5.6,
+      "warnings": []
+    }
+  }
+  ```
+- **Errors**：`404 POND_NOT_FOUND`（IDOR）
+- **無 readings 時**：仍回 200，所有 nullable 欄位為 `null`（資源存在但無數據；與 404「資源不存在」明確區分）。
+
+### `status` 區塊語意
+
+| 欄位 | 計算規則 | null 條件 |
+|------|---------|-----------|
+| `level` | DO < 3.0 → `critical`；3.0 ≤ DO < 4.0 → `warning`；其餘 `normal`。**TODO(T2.4)**：改用 alerts table 最高等級 | 無 readings |
+| `do_trend` | 最後一筆 vs 過去 30 分鐘平均，差距 > 0.3 mg/L 標 `rising`/`falling`，其餘 `stable` | < 2 筆 / 過去 30 分鐘內無歷史樣本 |
+| `predicted_do_30min` | least squares 線性回歸外推「最後一筆 measured_at + 30 分鐘」 | < 2 筆 / 所有 measured_at 相同（var(x)=0） |
+| `warnings` | 當前活躍警報 keys。**T2.3 階段固定 `[]`**，TODO(T2.4) 警報引擎接通後填 | — |
+
+### 設計細節
+
+- `do_trend` 的 cutoff 與 `predicted_do_30min` 的時間錨點，皆以「最後一筆 measured_at」為基準，**不依賴 server now**，避免 sensor / server 時鐘漂移造成的 silent bug。
+- predictor 為純函式，位於 [`app/services/predictor.py`](../backend/app/services/predictor.py)，不依賴 ORM Session，方便單元測試與未來重用。
+
+---
+
 ## Schema 設計守則
 
 - **input vs output datetime 不對稱**：`ReadingCreate.measured_at` 嚴格拒 naive；`ReadingRead.measured_at` 從 DB 回讀時自動補 UTC（SQLite 行為相容；PG 上自動有 tzinfo 不需補）。詳見 `app/schemas/reading.py` 註解。
