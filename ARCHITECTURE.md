@@ -259,9 +259,10 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | GET | `/ponds/{id}` | 單池詳情 |
 | POST | `/ponds` | 新增池 |
 | PATCH | `/ponds/{id}` | 修改池資訊 |
-| GET | `/ponds/{id}/readings?range=1h\|24h\|7d` | 取歷史讀數 |
+| GET | `/ponds/{id}/readings?range=1h\|24h\|7d&limit=N` | 取歷史讀數（升序）；limit 取最近 N 筆，hard cap 10000 |
 | GET | `/ponds/{id}/latest` | 最新讀數 + 即時狀態 |
 | POST | `/ponds/{id}/readings` | 推送單筆讀數（模擬器/感測器用） |
+| POST | `/ponds/{id}/readings/batch` | 批次寫入（atomic，最多 1000 筆/次）。模擬器與資料補登用 |
 | GET | `/ponds/{id}/risk` | 病害風險評分 |
 | GET | `/alerts?status=open\|all&level=...` | 警報列表 |
 | POST | `/alerts/{id}/resolve` | 標記已處理 |
