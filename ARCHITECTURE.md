@@ -184,8 +184,8 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 |------|------|------|
 | id | INTEGER PK | |
 | username | TEXT UNIQUE | 登入帳號 |
-| line_token | TEXT NULL | LINE Notify token |
-| created_at | DATETIME | |
+| line_token | TEXT NULL | LINE Notify token（暫存純文字，加密延後至 T5.1 實作 LINE 整合時處理） |
+| created_at | DATETIME | UTC |
 
 > Demo 階段不做完整登入系統，預設一個 `demo` 使用者。
 
@@ -195,24 +195,24 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 | id | INTEGER PK | |
 | user_id | INTEGER FK | |
 | name | TEXT | 例：「A 池」 |
-| species | TEXT | 養殖物種：`white_shrimp` / `tilapia` / `grouper` 等 |
+| species | ENUM | **鎖定列舉**：`white_shrimp`（白蝦）/ `tilapia`（吳郭魚）/ `grouper`（石斑）/ `milkfish`（虱目魚）/ `sea_bass`（金目鱸）/ `other`（逃生口）。新增其他物種需走 [ARCH] 修訂流程。 |
 | volume_m3 | REAL | 池水量 |
 | stocked_at | DATE | 放苗日期 |
 | stocking_density | REAL | 放養密度（尾/m³） |
-| status | TEXT | `active` / `paused` / `harvested` |
-| created_at | DATETIME | |
+| status | ENUM | **鎖定列舉**：`active` / `paused` / `harvested` |
+| created_at | DATETIME | UTC |
 
 #### `readings`（感測器讀數，時序資料）
 | 欄位 | 型別 | 說明 |
 |------|------|------|
 | id | INTEGER PK | |
 | pond_id | INTEGER FK | |
-| measured_at | DATETIME | 索引欄位 |
+| measured_at | DATETIME | UTC，索引欄位 |
 | do_mg_l | REAL | 溶氧 |
 | ph | REAL | 酸鹼值 |
 | temp_c | REAL | 水溫 |
 | salinity_ppt | REAL NULL | 鹽度（海水才有） |
-| source | TEXT | `sensor` / `simulator` / `manual` |
+| source | ENUM | **鎖定列舉**：`sensor` / `simulator` / `manual` |
 
 > **索引**：`(pond_id, measured_at DESC)` 必建。
 
@@ -221,12 +221,12 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 |------|------|------|
 | id | INTEGER PK | |
 | pond_id | INTEGER FK | |
-| triggered_at | DATETIME | |
-| level | TEXT | `info` / `warning` / `critical` |
-| category | TEXT | `do_low` / `ph_abnormal` / `temp_high` / `disease_risk` / `anomaly` |
+| triggered_at | DATETIME | UTC |
+| level | ENUM | **鎖定列舉**：`info` / `warning` / `critical` |
+| category | ENUM | **鎖定列舉**：`do_low` / `ph_abnormal` / `temp_high` / `disease_risk` / `anomaly`。<br>⚠️ §7.1 警報規則含 `temp_low`，目前 category 列舉沒有對應值，T2.4 實作警報引擎時需走 [ARCH] 修訂決定加 `temp_low` 或併入其他 category。 |
 | message | TEXT | 中文說明 |
 | metric_snapshot | JSON | 觸發當下的數值 |
-| resolved_at | DATETIME NULL | |
+| resolved_at | DATETIME NULL | UTC |
 
 #### `daily_reports`（每日報表）
 | 欄位 | 型別 | 說明 |

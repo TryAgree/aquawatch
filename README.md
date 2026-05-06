@@ -54,5 +54,6 @@
 
 格式：`[type] YYYY-MM-DD — 說明`。`[ARCH]` 代表異動 `ARCHITECTURE.md`。
 
+- `[ARCH]` 2026-05-06 — §5.2 標註所有 enum 欄位的鎖定列舉值（`pond.species` / `pond.status` / `reading.source` / `alert.level` / `alert.category`）。⚠️ 已記錄 §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉的歧異，待 T2.4 處理。
 - `[ARCH]` 2026-05-06 — 修訂目錄結構（移除外層 `aquawatch/` 包裝）與套件管理工具（鎖定 uv，不維護 `requirements.txt`）；Phase 5/6 部分項目標為「拿到面試後執行」，T6.4 部署提前至 W3 末。
 - `[chore]` 2026-05-06 — Initial project skeleton（T1.1 完成）。
