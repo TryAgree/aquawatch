@@ -149,10 +149,14 @@
 │   ├── tailwind.config.js       # T3.1 建立
 │   └── MODULE.md                # 前端開發守則
 │
-├── simulator/
-│   ├── simulator.py             # 主程式
-│   ├── profiles.py              # 池子情境（正常 / 缺氧 / 病害）
-│   └── README.md
+├── simulator/                   # 獨立 package（src layout，uv path dependency）
+│   ├── pyproject.toml           # name=aquawatch-simulator
+│   ├── README.md
+│   └── src/
+│       └── simulator/
+│           ├── __init__.py      # re-export 公開介面
+│           ├── profiles.py      # 池子情境（正常 / 缺氧 / 病害）
+│           └── main.py          # CLI 主程式（前身 simulator.py，避 package 同名）
 │
 └── docs/
     ├── api-spec.md              # API 規格

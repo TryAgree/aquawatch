@@ -1,0 +1,15 @@
+[project]
+name = "aquawatch-simulator"
+version = "0.1.0"
+description = "AquaWatch water quality sensor simulator (independent CLI / library)"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# src layout：避開 simulator.py 與 simulator/ package 同名衝突。
+# Hatchling 會自動偵測 src/simulator/ 為 package。
+[tool.hatch.build.targets.wheel]
+packages = ["src/simulator"]

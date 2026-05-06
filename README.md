@@ -50,10 +50,29 @@
 
 ---
 
+## Demo 資料說明
+
+執行 `cd backend && uv run python -m app.reset_db` 後，DB 會被灌入 1 個使用者（`username="demo"`）與 3 個養殖池，故意採用不同物種、不同放苗天數，以呈現「多池對比」與「業務語意正確」的設計：
+
+| 池子 | 物種 | 放苗天數 | Readings 範圍 | 鹽度 | 備註 |
+|------|------|----------|---------------|------|------|
+| A 池 | 白蝦（white_shrimp） | 60 天前放苗 | 過去 **7 天** | 18 ppt（半鹹水） | 高密度蝦塭（80 尾/m³），耗氧明顯 |
+| B 池 | 吳郭魚（tilapia） | 30 天前放苗 | 過去 **7 天** | None（淡水） | 廣溫耐缺氧，DO 中心略高 |
+| C 池 | 金目鱸（sea_bass） | 5 天前放苗 | 過去 **5 天** | 25 ppt（海水） | **僅 5 天**：放苗前不可能有讀數，故 readings 跟隨 `stocked_at` 截短 |
+
+**為什麼 C 池只有 5 天？**
+
+業務語意正確優先於資料量整齊。C 池剛放苗 5 天，灌 7 天 readings 等於「在魚還沒放進池子前就有水質紀錄」，不合理。三個池的時間軸彼此獨立，正反映真實養殖場「不同池子處於不同生產週期」的常態。
+
+所有 readings 的 `source` 欄位都是 `simulator`，與未來真實感測器資料 (`sensor`) 在 schema 上可區分（架構書 §5.2）。日週期使用物理模型而非 `random()`：DO/溫度/pH 高峰落在當地 15:00、低點 03:00–05:00（藻類光合作用 + 水體熱慣性），詳見 [`simulator/src/simulator/profiles.py`](simulator/src/simulator/profiles.py)。
+
+---
+
 ## Changelog
 
 格式：`[type] YYYY-MM-DD — 說明`。`[ARCH]` 代表異動 `ARCHITECTURE.md`。
 
+- `[ARCH]` 2026-05-06 — §4 simulator 改為 src layout（`simulator/src/simulator/{__init__.py, profiles.py, main.py}`），並把原 `simulator.py` 改名 `main.py` 解決 flat layout 下 package/module 同名衝突。透過 uv path dependency 讓 backend 可 import。
 - `[ARCH]` 2026-05-06 — §5.2 標註所有 enum 欄位的鎖定列舉值（`pond.species` / `pond.status` / `reading.source` / `alert.level` / `alert.category`）。⚠️ 已記錄 §7.1 警報規則 `temp_low` 與 §5.2 `alert.category` 列舉的歧異，待 T2.4 處理。
 - `[ARCH]` 2026-05-06 — 修訂目錄結構（移除外層 `aquawatch/` 包裝）與套件管理工具（鎖定 uv，不維護 `requirements.txt`）；Phase 5/6 部分項目標為「拿到面試後執行」，T6.4 部署提前至 W3 末。
 - `[chore]` 2026-05-06 — Initial project skeleton（T1.1 完成）。

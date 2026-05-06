@@ -39,12 +39,17 @@ uv run ruff check .                              # 檢查
 uv run ruff check . --fix                        # 自動修
 uv run ruff format .                             # 格式化
 
-# 資料庫
-uv run python -m app.init_db                     # 建表（dev / 一鍵起步用，冪等）
+# 資料庫初始化（詳見「資料庫初始化」章節）
+uv run python -m app.init_db                     # 純建表（冪等）
+uv run python -m app.seed_db                     # 灌 demo 資料（已 seed 會 raise）
+uv run python -m app.reset_db                    # drop + init + seed（dev 用，prod 拒絕）
+uv run python -m app.reset_db --no-seed          # 只重建表，不灌資料
+
+# Alembic
 uv run alembic current                           # 顯示當前 migration revision
 uv run alembic history                           # 列出所有 migration
 uv run alembic check                             # 比對 metadata 與 DB schema
-uv run alembic revision --autogenerate -m "..."  # 產生 migration（T1.4 之後才用）
+uv run alembic revision --autogenerate -m "..."  # 產生 migration
 uv run alembic upgrade head                      # 套用所有 pending migration
 
 # 依賴管理
@@ -104,12 +109,72 @@ uv lock --upgrade                                # 升級 lockfile
 
 ### 違反時的錯誤訊息範例
 
-```
-sqlalchemy.exc.InvalidRequestError:
-'Pond.readings' is not available due to lazy='raise_on_sql'
-```
+| lazy 設定 | 違反時噴的 exception | 何時看到 |
+|-----------|---------------------|----------|
+| `lazy="raise_on_sql"`（本專案） | `sqlalchemy.exc.InvalidRequestError`（含字串 `raise_on_sql`） | 守門設計，明示告訴你「這裡需要 eager load」 |
+| `lazy="select"`（SQLAlchemy 預設）+ async session | `sqlalchemy.exc.MissingGreenlet` | 預設懶載入碰上 async：背景無 greenlet 可發 SQL |
 
-看到這個訊息 → 找最近的 `select(...)`，補上 `.options(selectinload(...))`。
+兩者根因相同：**async session 在無 greenlet 環境嘗試發 lazy SQL**。
+看到任一錯誤訊息 → 找最近的 `select(...)`，補上 `.options(selectinload(...))` 或 `.options(joinedload(...))`。
+
+---
+
+## 資料庫初始化
+
+本專案有三支 DB 操作腳本，使用情境對照表：
+
+| 情境 | 用哪支 | 備註 |
+|------|--------|------|
+| 第一次起步、空 DB | `init_db.py` → `seed_db.py` | 兩步分開跑；對應「建表 + 灌資料」 |
+| 改 schema 後想清空重來（dev） | `reset_db.py` | drop → init → seed 一條龍；prod 環境會 raise |
+| 改 schema 後想清空重來（dev，不灌資料） | `reset_db.py --no-seed` | 純重建表 |
+| 部署到生產 | `alembic upgrade head` | 不建表也不灌；走標準 migration |
+
+職責分離：
+
+- `init_db.py` = schema 操作（`Base.metadata.create_all`），冪等。
+- `seed_db.py` = 資料操作。重複呼叫 raise，明示請改用 `reset_db.py`。
+- `reset_db.py` = dev quality-of-life。**prod 環境（`APP_ENV=prod`）直接拒絕執行**。
+
+### Demo 資料內容
+
+`seed_db.py` 產生：
+
+- 1 個使用者（`username="demo"`）
+- 3 個池：A 白蝦（60 天前放苗，7 天 readings）/ B 吳郭魚（30 天前放苗，7 天 readings）/ C 金目鱸（5 天前放苗，5 天 readings）
+- 共 ~2736 筆 readings（`source="simulator"`），符合日週期物理模型
+
+模擬邏輯在 `simulator/src/simulator/profiles.py`，由 `seed_db` 透過 uv path dependency import。
+
+---
+
+## Windows 環境踩雷紀錄
+
+未來踩到新雷往這加。
+
+### 1. `configparser` 讀 `.ini` / `.cfg` 不可含中文
+
+**症狀**：`alembic current` / `alembic check` 等指令噴 `UnicodeDecodeError: 'cp950' codec can't decode byte ...`。
+
+**根因**：Windows Python 預設用 locale 編碼（zh-TW 機器是 cp950）讀 `configparser` 設定檔。`.ini` / `.cfg` 內出現任何 UTF-8 中文字元就會炸。
+
+**對策**：所有 `configparser` 讀取的設定檔（目前只有 `alembic.ini`）註解一律寫英文。Python 程式碼 / Markdown / `.toml` / `.env` 不受影響（用 UTF-8 讀）。
+
+### 2. CLI `print()` 中文 / Unicode 字元在 Windows console mojibake
+
+**症狀**：`uv run python -m app.reset_db` 噴 `UnicodeEncodeError: 'cp950' codec can't encode character '✓'` 或顯示亂碼。
+
+**根因**：Windows Python 預設將 `sys.stdout` 用 cp950 編碼，無法輸出非 cp950 字元（`✓` `✗` `中文` 等）。
+
+**對策**：CLI 對使用者的訊息（`print()`）寫純 ASCII 英文。Logger 記錄可保留中文（記到檔案會正確，console 顯示亂碼但不影響程式邏輯）。
+
+### 3. SQLite 檔案被 Windows process lock 後無法刪除
+
+**症狀**：`rm aquawatch.db` 回 `Device or resource busy`。
+
+**根因**：dev server（uvicorn）或測試 process 還握著 file handle，OneDrive 同步也可能延遲釋放。
+
+**對策**：執行 `reset_db.py` / `rm` 前先 `Ctrl+C` 關掉 dev server。若仍被 lock，等 5 秒讓 OneDrive sync 完成。
 
 ---
 

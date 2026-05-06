@@ -6,11 +6,17 @@ requires-python = ">=3.11"
 dependencies = [
     "aiosqlite>=0.22.1",
     "alembic>=1.18.4",
+    "aquawatch-simulator",
     "fastapi>=0.136.1",
     "pydantic-settings>=2.14.0",
     "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.46.0",
 ]
+
+# Path dependency：本機 dev 直接從專案內 ../simulator 載入，editable 模式
+# 參見 backend/MODULE.md「資料庫初始化」章節說明。
+[tool.uv.sources]
+aquawatch-simulator = { path = "../simulator", editable = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
