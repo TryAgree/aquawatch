@@ -128,6 +128,21 @@ uv lock --upgrade                                # 升級 lockfile
 
 **規則**：response schema 含什麼關聯欄位，就 eager load 什麼。不為「以防萬一」過度 load，也絕不依賴 lazy（`lazy="raise_on_sql"` 下會炸）。
 
+### 時序查詢必走複合索引
+
+所有 `WHERE pond_id=X AND measured_at >= Y` 形態的 query 自動命中 `ix_readings_pond_measured (pond_id, measured_at)`，**不需手寫 hint**。Code review 時若看到大時間範圍 query 跑很慢，先用 `EXPLAIN QUERY PLAN` 確認索引是否被優化器採用：
+
+```sql
+EXPLAIN QUERY PLAN
+SELECT * FROM readings
+WHERE pond_id = 1 AND measured_at >= '2026-01-01'
+ORDER BY measured_at DESC LIMIT 10;
+```
+
+輸出應含 `USING INDEX ix_readings_pond_measured`。若沒有 → 優化器選錯計畫，需檢查 query 是否寫成阻礙索引的形式（如 `WHERE date(measured_at) = ...` 函式包欄位）。
+
+由 `tests/api/test_readings.py::test_list_readings_uses_index` 守護。
+
 ---
 
 ## 資料庫初始化

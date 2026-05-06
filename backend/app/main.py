@@ -10,12 +10,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.ponds import router as ponds_router
+from app.api.readings import router as readings_router
 from app.config import settings
 from app.database import engine
 
@@ -83,13 +85,17 @@ async def http_exception_handler(_request: Request, exc: StarletteHTTPException)
 async def validation_exception_handler(
     _request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """改寫 Pydantic 驗證錯誤為 envelope，保留 details 供 dev 除錯。"""
+    """改寫 Pydantic 驗證錯誤為 envelope，保留 details 供 dev 除錯。
+
+    用 jsonable_encoder 處理 errors()：Pydantic v2 在 ValueError 場景下
+    ctx 會含原始 exception 物件，預設 JSON encoder 無法序列化。
+    """
     return JSONResponse(
         status_code=422,
         content=_envelope(
             code="VALIDATION_ERROR",
             message="Request payload failed validation",
-            details=exc.errors(),
+            details=jsonable_encoder(exc.errors()),
         ),
     )
 
@@ -98,6 +104,7 @@ async def validation_exception_handler(
 # Routers
 # ---------------------------------------------------------------------------
 app.include_router(ponds_router, prefix="/api/v1", tags=["ponds"])
+app.include_router(readings_router, prefix="/api/v1", tags=["readings"])
 
 
 # ---------------------------------------------------------------------------

@@ -12,34 +12,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api._helpers import get_user_pond_or_404
 from app.api.deps import get_current_user
 from app.database import get_db
 from app.models import Pond, User
 from app.schemas import PondCreate, PondRead, PondUpdate
 
 router = APIRouter(prefix="/ponds")
-
-
-async def _get_user_pond_or_404(pond_id: int, current_user: User, db: AsyncSession) -> Pond:
-    """共用 lookup：強制 user 隔離 + 統一 404 envelope。
-
-    刻意對「不存在」與「他人資源」回應同樣 404，避免列舉攻擊
-    （見 tests/api/test_ponds.py::test_get_pond_404_for_other_user_pond 註解）。
-    """
-    result = await db.execute(
-        select(Pond).where(Pond.id == pond_id, Pond.user_id == current_user.id)
-    )
-    pond = result.scalar_one_or_none()
-    if pond is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "POND_NOT_FOUND", "message": f"pond id={pond_id} not found"},
-        )
-    return pond
 
 
 @router.get("", response_model=list[PondRead])
@@ -59,7 +42,7 @@ async def get_pond(
     current_user: User = Depends(get_current_user),
 ) -> Pond:
     """單池詳情。不 eager load 任何關聯。"""
-    return await _get_user_pond_or_404(pond_id, current_user, db)
+    return await get_user_pond_or_404(pond_id, current_user, db)
 
 
 @router.post("", response_model=PondRead, status_code=status.HTTP_201_CREATED)
@@ -84,7 +67,7 @@ async def update_pond(
     current_user: User = Depends(get_current_user),
 ) -> Pond:
     """部分更新。stocked_at 由 schema 排除，client 傳會 422。"""
-    pond = await _get_user_pond_or_404(pond_id, current_user, db)
+    pond = await get_user_pond_or_404(pond_id, current_user, db)
     updates = payload.model_dump(exclude_unset=True)
     for field, value in updates.items():
         setattr(pond, field, value)
