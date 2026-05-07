@@ -17,9 +17,11 @@ import argparse
 import asyncio
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 
+from simulator.profiles import generate_low_oxygen_readings
 from simulator.sinks import FileSink, HttpSink, OutputSink, StdoutSink
-from simulator.streaming import generate_streaming_readings
+from simulator.streaming import ReadingPayload, generate_streaming_readings
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -93,11 +95,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """跨欄位驗證（argparse 內建處理單欄位、互斥 group；其餘手寫）。"""
-    if args.profile != "normal":
-        # 占位：T4.1 才實作
+    if args.profile == "disease":
+        # T4.1 才實作；low_oxygen 已於 T2.4.5 實作
         raise NotImplementedError(
-            f"--profile={args.profile} will be implemented in T4.1 "
-            "(only 'normal' is supported in T1.5)"
+            "--profile=disease will be implemented in T4.1 "
+            "(supported profiles: normal, low_oxygen)"
+        )
+    if args.profile == "low_oxygen" and args.duration_seconds is None:
+        parser.error(
+            "--profile=low_oxygen requires --duration-seconds "
+            "(DO 從 6.0 線性降至 2.5 需要明確終點時長)"
         )
     if args.output == "file" and not args.output_path:
         parser.error("--output=file requires --output-path")
@@ -121,15 +128,54 @@ def _make_sink(args: argparse.Namespace) -> OutputSink:
     raise ValueError(f"unknown sink: {args.output}")  # pragma: no cover
 
 
+async def _run_low_oxygen(
+    args: argparse.Namespace, sink: OutputSink, salinity_baseline: float | None
+) -> int:
+    """缺氧 demo 情境：用 batch generator + 按真實時鐘 yield。
+
+    profiles.generate_low_oxygen_readings 為 sync iterator，這裡按
+    measured_at 與真實時鐘的差距 sleep，達成「即時感」demo 效果。
+    """
+    duration = args.duration_seconds  # _validate_args 已守備非 None
+    start = datetime.now(UTC)
+    end = start + timedelta(seconds=duration)
+    count = 0
+    for wq in generate_low_oxygen_readings(
+        start=start,
+        end=end,
+        interval_seconds=int(args.interval_seconds),
+        species=args.species,
+        salinity_baseline=salinity_baseline,
+        rng_seed=args.rng_seed,
+    ):
+        # 按時鐘等到 measured_at（漂移修正同 streaming.py 風格）
+        delta = (wq.measured_at - datetime.now(UTC)).total_seconds()
+        if delta > 0:
+            await asyncio.sleep(delta)
+        payload = ReadingPayload(
+            pond_id=args.pond_id,
+            measured_at=wq.measured_at,
+            do_mg_l=wq.do_mg_l,
+            ph=wq.ph,
+            temp_c=wq.temp_c,
+            salinity_ppt=wq.salinity_ppt,
+        )
+        await sink.write(payload)
+        count += 1
+    return count
+
+
 async def _run(args: argparse.Namespace) -> int:
-    """主迴圈。回傳產出的 reading 筆數。"""
+    """主迴圈。回傳產出的 reading 筆數。依 profile dispatch。"""
     salinity_baseline: float | None = None if args.salinity == -1 else args.salinity
 
     sink = _make_sink(args)
     count = 0
-    try:
-        async with sink:
-            try:
+    async with sink:
+        try:
+            if args.profile == "low_oxygen":
+                count = await _run_low_oxygen(args, sink, salinity_baseline)
+            else:  # normal
                 async for payload in generate_streaming_readings(
                     pond_id=args.pond_id,
                     interval_seconds=args.interval_seconds,
@@ -140,15 +186,12 @@ async def _run(args: argparse.Namespace) -> int:
                 ):
                     await sink.write(payload)
                     count += 1
-            except KeyboardInterrupt:
-                print(  # noqa: T201
-                    f"[INFO] interrupted, produced {count} readings",
-                    file=sys.stderr,
-                )
-                return count
-    finally:
-        # async with sink 已處理 aclose；此處保險
-        pass
+        except KeyboardInterrupt:
+            print(  # noqa: T201
+                f"[INFO] interrupted, produced {count} readings",
+                file=sys.stderr,
+            )
+            return count
     print(f"[OK] produced {count} readings", file=sys.stderr)  # noqa: T201
     return count
 

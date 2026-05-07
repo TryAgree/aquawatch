@@ -56,6 +56,15 @@ _TEMP_NOISE_SIGMA = 0.05
 _PH_NOISE_SIGMA = 0.02
 _SAL_NOISE_SIGMA_RATIO = 0.02
 
+# Low oxygen 情境（T2.4.5 demo 用）
+_LOW_OXYGEN_DO_START = 6.0  # 起點 DO（mg/L），接近正常
+_LOW_OXYGEN_DO_END = 2.5  # 終點 DO（mg/L），跌破 do_critical 門檻 3.0
+_LOW_OXYGEN_DO_NOISE = 0.05  # 讓曲線有顆粒感，避免看起來像理論線
+_LOW_OXYGEN_PH_NOISE = 0.05
+_LOW_OXYGEN_TEMP_NOISE = 0.2
+_LOW_OXYGEN_PH_CENTER = 8.0
+_LOW_OXYGEN_TEMP_CENTER = 28.0
+
 
 @dataclass(frozen=True)
 class WaterQualityPoint:
@@ -167,4 +176,72 @@ def generate_normal_readings(
     t = start
     while t < end:
         yield compute_water_quality(t, species, salinity_baseline, rng)
+        t += step
+
+
+def generate_low_oxygen_readings(
+    start: datetime,
+    end: datetime,
+    interval_seconds: int = 10,
+    species: str = "white_shrimp",
+    salinity_baseline: float | None = 18.0,
+    rng_seed: int | None = 42,
+) -> Iterator[WaterQualityPoint]:
+    """缺氧情境：DO 從 6.0 線性下降至 2.5（跨 [start, end) 期間）。
+
+    pH 維持 8.0、溫度維持 28°C，僅 DO 下降。模擬真實場景：
+    凌晨藻類停止產氧 + 蝦群高密度耗氧 → DO 持續下降至危險區間。
+    用於 T2.4.5 demo 拍片展示 do_warning / do_critical 警報觸發流程。
+
+    Args:
+        start: 起始時間（UTC，必帶 tzinfo）
+        end: 結束時間（UTC，必帶 tzinfo），不含。對應 DO 達 2.5 的時刻
+        interval_seconds: 取樣間隔（秒），預設 10
+        species: 物種代碼（保留供未來物種特定 DO 響應差異）
+        salinity_baseline: 鹽度基準（ppt）；None 為淡水
+        rng_seed: 確定性種子；None = 真隨機
+
+    Yields:
+        WaterQualityPoint，依時序
+
+    Raises:
+        ValueError: start / end 缺 tzinfo，或 species 不在 SPECIES_OFFSETS
+    """
+    if start.tzinfo is None or end.tzinfo is None:
+        raise ValueError("start / end 必須帶 tzinfo")
+    if species not in SPECIES_OFFSETS:
+        raise ValueError(f"未知物種 {species!r}；合法值：{sorted(SPECIES_OFFSETS.keys())}")
+
+    rng = random.Random(rng_seed) if rng_seed is not None else random.Random()
+    total_seconds = (end - start).total_seconds()
+    if total_seconds <= 0:
+        return
+
+    step = timedelta(seconds=interval_seconds)
+    t = start
+    while t < end:
+        # DO 線性下降進度（0 → 1）
+        progress = min((t - start).total_seconds() / total_seconds, 1.0)
+        do_base = _LOW_OXYGEN_DO_START + progress * (
+            _LOW_OXYGEN_DO_END - _LOW_OXYGEN_DO_START
+        )
+        do = do_base + rng.gauss(0, _LOW_OXYGEN_DO_NOISE)
+
+        ph = _LOW_OXYGEN_PH_CENTER + rng.gauss(0, _LOW_OXYGEN_PH_NOISE)
+        temp = _LOW_OXYGEN_TEMP_CENTER + rng.gauss(0, _LOW_OXYGEN_TEMP_NOISE)
+
+        if salinity_baseline is None:
+            sal: float | None = None
+        else:
+            sal = salinity_baseline + rng.gauss(
+                0, salinity_baseline * _SAL_NOISE_SIGMA_RATIO
+            )
+
+        yield WaterQualityPoint(
+            measured_at=t,
+            do_mg_l=round(do, 2),
+            ph=round(ph, 2),
+            temp_c=round(temp, 2),
+            salinity_ppt=round(sal, 2) if sal is not None else None,
+        )
         t += step

@@ -7,7 +7,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from simulator.profiles import LOCAL_TZ, SPECIES_OFFSETS, compute_water_quality
+from simulator.profiles import (
+    LOCAL_TZ,
+    SPECIES_OFFSETS,
+    compute_water_quality,
+    generate_low_oxygen_readings,
+)
 
 
 def _local_to_utc(year: int, month: int, day: int, hour: int) -> datetime:
@@ -73,3 +78,69 @@ def test_water_quality_values_rounded() -> None:
             continue
         # round(x, 2) 結果的小數位數最多 2 位
         assert abs(val * 100 - round(val * 100)) < 1e-9
+
+
+# ---------------------------------------------------------------------------
+# generate_low_oxygen_readings (T2.4.5)
+# ---------------------------------------------------------------------------
+def test_low_oxygen_starts_near_6_mg_l() -> None:
+    """缺氧情境第一筆 DO 應接近 6.0（起點）。"""
+    from datetime import UTC
+
+    start = datetime(2026, 5, 7, 12, 0, 0, tzinfo=UTC)
+    end = start + timedelta(seconds=60)
+    points = list(generate_low_oxygen_readings(start, end, interval_seconds=5))
+    assert len(points) > 0
+    # 起點 DO ~6.0，noise σ=0.05 → ±0.2 內可接受
+    assert 5.7 <= points[0].do_mg_l <= 6.3, f"first DO {points[0].do_mg_l} not near 6.0"
+
+
+def test_low_oxygen_ends_near_2_5_mg_l() -> None:
+    """缺氧情境倒數第一筆 DO 應接近 2.5（終點，跌破 critical 門檻）。"""
+    from datetime import UTC
+
+    start = datetime(2026, 5, 7, 12, 0, 0, tzinfo=UTC)
+    end = start + timedelta(seconds=60)
+    points = list(generate_low_oxygen_readings(start, end, interval_seconds=5))
+    last_do = points[-1].do_mg_l
+    # 終點 progress ≈ (60-5)/60 ≈ 0.917 → DO ≈ 6 - 0.917*3.5 ≈ 2.79
+    assert 2.5 <= last_do <= 3.1, f"last DO {last_do} not near end-of-curve"
+
+
+def test_low_oxygen_ph_temp_remain_normal() -> None:
+    """缺氧情境只變 DO；pH/temp 維持 8.0/28.0 ± noise。"""
+    from datetime import UTC
+
+    start = datetime(2026, 5, 7, 12, 0, 0, tzinfo=UTC)
+    end = start + timedelta(seconds=120)
+    points = list(generate_low_oxygen_readings(start, end, interval_seconds=10))
+    for p in points:
+        assert 7.7 <= p.ph <= 8.3, f"pH {p.ph} drifted outside ±0.3 of 8.0"
+        assert 27.0 <= p.temp_c <= 29.0, f"temp {p.temp_c} drifted outside ±1.0 of 28"
+
+
+def test_low_oxygen_naive_datetime_raises() -> None:
+    """守備：naive datetime 必須 raise（與 normal profile 一致）。"""
+    naive = datetime(2026, 5, 7, 12, 0, 0)
+    with pytest.raises(ValueError, match="tzinfo"):
+        list(generate_low_oxygen_readings(naive, naive + timedelta(seconds=60)))
+
+
+def test_low_oxygen_monotonically_decreasing_trend() -> None:
+    """整體趨勢應遞減：取首尾平均，後段 DO 應顯著低於前段。
+
+    用區間平均避免單點 noise（與 T1.4 diurnal 測試同手法）。
+    """
+    from datetime import UTC
+
+    start = datetime(2026, 5, 7, 12, 0, 0, tzinfo=UTC)
+    end = start + timedelta(seconds=120)
+    points = list(generate_low_oxygen_readings(start, end, interval_seconds=5))
+    n = len(points)
+    first_quarter = points[: n // 4]
+    last_quarter = points[3 * n // 4 :]
+    first_mean = sum(p.do_mg_l for p in first_quarter) / len(first_quarter)
+    last_mean = sum(p.do_mg_l for p in last_quarter) / len(last_quarter)
+    assert last_mean < first_mean - 1.5, (
+        f"DO 未顯著下降：first_mean={first_mean:.2f}, last_mean={last_mean:.2f}"
+    )

@@ -8,6 +8,7 @@ from simulator.profiles import (
     SPECIES_OFFSETS,
     WaterQualityPoint,
     compute_water_quality,
+    generate_low_oxygen_readings,
     generate_normal_readings,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "SPECIES_OFFSETS",
     "WaterQualityPoint",
     "compute_water_quality",
+    "generate_low_oxygen_readings",
     "generate_normal_readings",
 ]

@@ -10,19 +10,32 @@ import pytest
 from simulator.main import _build_parser, _validate_args, cli
 
 
-def test_cli_low_oxygen_profile_raises_notimplemented() -> None:
-    """T1.5 只實作 normal profile，其他應 raise NotImplementedError。"""
+def test_cli_disease_profile_raises_notimplemented() -> None:
+    """T2.4.5：disease profile 仍 raise NotImplementedError（T4.1 才實作）。"""
     parser = _build_parser()
-    args = parser.parse_args(["--pond-id", "1", "--profile", "low_oxygen"])
+    args = parser.parse_args(["--pond-id", "1", "--profile", "disease"])
     with pytest.raises(NotImplementedError, match="T4.1"):
         _validate_args(parser, args)
 
 
-def test_cli_disease_profile_raises_notimplemented() -> None:
+def test_cli_low_oxygen_profile_validates_with_duration() -> None:
+    """T2.4.5：low_oxygen + 帶 duration → 通過驗證（不 raise）。"""
     parser = _build_parser()
-    args = parser.parse_args(["--pond-id", "1", "--profile", "disease"])
-    with pytest.raises(NotImplementedError):
-        _validate_args(parser, args)
+    args = parser.parse_args(
+        ["--pond-id", "1", "--profile", "low_oxygen", "--duration-seconds", "60"]
+    )
+    # 不 raise
+    _validate_args(parser, args)
+
+
+def test_cli_low_oxygen_requires_duration(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """T2.4.5：low_oxygen 必須帶 --duration-seconds（DO 線性下降需明確終點）。"""
+    with pytest.raises(SystemExit):
+        cli(["--pond-id", "1", "--profile", "low_oxygen"])
+    err = capsys.readouterr().err
+    assert "duration-seconds" in err
 
 
 def test_cli_file_output_requires_path(
