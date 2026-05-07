@@ -6,32 +6,127 @@
 
 ## 技術棧（鎖定）
 
-React 18 + Vite + TypeScript（strict mode）+ Tailwind CSS + Recharts + Zustand + axios + React Router v6。UI 元件以自刻為主，必要時引入 shadcn/ui。詳見架構書 §3.2。
+- **框架**：React 19 + Vite 8（@vitejs/plugin-react，Babel）
+- **語言**：TypeScript 6.0 strict mode（含 `noUncheckedIndexedAccess` / `noImplicitOverride`）
+- **樣式**：Tailwind CSS v3 + 自訂設計 tokens（CSS 變數）
+- **字型**：Inter（400/500/600/700）+ JetBrains Mono（400/500），透過 `@fontsource` 本地引入
+- **狀態管理**：Zustand（T3.2 加入）
+- **HTTP**：axios（T3.2 加入）
+- **路由**：React Router v6（T3.3 加入）
+- **圖表**：Recharts（T3.4 加入）
+- **測試**：Vitest + Testing Library + jsdom
+- **套件管理**：`pnpm`（鎖 `packageManager: pnpm@11.0.8`）
+- **UI 元件庫**：自刻為主，shadcn/ui 在 T3.3 起加入（Dialog / Dropdown / Sonner / Tooltip / Tabs）
 
-### 常用指令備忘（T3.1 完成後生效）
+### 常用指令備忘（皆需在 `frontend/` 內執行）
 
 ```bash
-npm install              # 安裝依賴
-npm run dev              # 開發伺服器
-npm run build            # 產出正式版
-npm run preview          # 預覽 build 結果
-npm run lint             # ESLint
-npm run typecheck        # tsc --noEmit
+pnpm install              # 安裝依賴
+pnpm dev                  # 啟動開發 server（http://localhost:5173）
+pnpm build                # production 編譯
+pnpm preview              # 預覽 build 結果
+pnpm lint                 # ESLint（max-warnings 0）
+pnpm format               # Prettier 寫入
+pnpm typecheck            # tsc -b --noEmit
+pnpm test                 # vitest run
+pnpm test:watch           # vitest 互動式
+pnpm test:ui              # vitest UI
+```
+
+---
+
+## 設計系統規約
+
+### 1. 配色 token 使用準則
+
+- **Single source of truth**：所有顏色定義於 [`src/styles/tokens.css`](src/styles/tokens.css) 的 CSS 變數。改色只動本檔一處。
+- **Tailwind 透過 `var(--xxx)` 引用**：`tailwind.config.js` 的 `theme.extend.colors` 不寫死 hex，全部寫 `var(--bg-base)` 等。
+- **元件層使用 Tailwind class**：`bg-bg-elevated`、`text-text-primary`、`border-border-subtle` 等。**禁止 hex hardcode** 在 JSX / CSS Module。
+- **唯一例外**：showcase / 文件中為了顯示「色票對照」可寫 hex 字面（讓使用者看到實際值）。
+
+### 2. 自刻 vs shadcn/ui 邊界
+
+| 類別 | 來源 | T3.x 階段 |
+|------|------|----------|
+| Card / Badge / Button / Input / MetricDisplay / StatusDot / Sparkline | **自刻** | T3.1 起手（Card + Button + StatusDot） |
+| Dialog / Dropdown Menu / Sonner（toast）/ Tooltip / Tabs | **shadcn/ui** | T3.3 才裝 |
+
+**理由**：
+- 自刻是專案視覺的核心（Linear × 海洋監控），需高度客製。shadcn 拷進來反而要大改。
+- shadcn 對需要「無障礙 + 鍵盤導航 + 焦點管理」的元件（Dialog 等）成熟度高，不重造輪子。
+- T3.1 不裝 shadcn 是 YAGNI；T3.3 Dashboard 需要 toast 才裝。
+
+### 3. 動效原則
+
+- **基準**：`transition-colors duration-200`（200ms ease-out）。`tokens.css` 已設定 `transition` 預設值。
+- **警報**：critical 等級用 `animate-alert-pulse`（光暈擴散，2s cubic-bezier；見 `tailwind.config.js` keyframes）。**不用 Tailwind 內建 `animate-pulse`**（淡入淡出語意不對）。
+- **禁用**：彈跳（spring）、bounce、過長 transition（> 300ms）。Linear 風格走克制路線。
+
+### 4. 排版規格
+
+- **字型階層**：
+  - `text-3xl font-semibold`：頁標題
+  - `text-lg font-semibold`：區塊標題
+  - `text-base`：body
+  - `text-sm text-text-secondary`：次要說明
+  - `text-xs text-text-tertiary`：metadata / footer
+- **數字一律用 `.num` class**（套用 JetBrains Mono + `tabular-nums`），即使在 sans-serif body 內。例：`<span className="num">5.83 mg/L</span>`。
+- **間距系統**：Tailwind 預設 4px base。Card 內 padding `p-6`、區塊間 `mb-16`、元素間 `gap-3`。
+
+### 5. Async Query / API 慣例
+
+- **HTTP 一律走 `src/api/client.ts`**（T3.2 建立的 axios instance）。**禁止**直接 `fetch()` 或在元件內手寫 URL。
+- **資料 fetching 走 Zustand store + custom hooks**（T3.2 起）。元件不直接 await API。
+- **錯誤處理**：API 失敗時走 envelope 格式（`{ error: { code, message } }`），與 backend T2.1 envelope handler 對齊。
+
+---
+
+## 目錄結構
+
+```
+frontend/src/
+├── main.tsx              # ReactDOM root + 字型 + globals.css import
+├── App.tsx               # T3.1: showcase；T3.3 起改路由
+├── pages/                # T3.3+: Dashboard / PondDetail / Alerts / Reports
+├── components/
+│   ├── ui/               # 自刻基礎元件（Card / Button / StatusDot / ...）
+│   ├── charts/           # T3.4: Sparkline / MetricChart（Recharts wrapper）
+│   └── layout/           # T3.3: Header / Sidebar
+├── stores/               # T3.2: Zustand stores
+├── api/                  # T3.2: axios client + endpoint hooks
+├── hooks/                # 共用自訂 hooks
+├── lib/                  # cn() 等工具
+├── types/                # TypeScript 型別
+└── styles/
+    ├── tokens.css        # ⚠ Single source of truth — 改色只動這裡
+    └── globals.css       # Tailwind layers + reset
 ```
 
 ---
 
 ## 開發守則
 
-1. **註解語言**：繁體中文。
-2. **變數命名**：英文，camelCase（變數）/ PascalCase（元件、類別）。
+1. **註解語言**：繁體中文，技術名詞保留英文。
+2. **變數命名**：英文，camelCase（變數）/ PascalCase（元件、類別、type）。
 3. **TypeScript strict mode 必開**：不允許 `any`，未知型別用 `unknown`。
-4. **不在前端硬編碼 API URL**：一律走 `src/api/client.ts`（CLAUDE.md §4）。
+4. **不在前端硬編碼 API URL**：一律走 `src/api/client.ts`（T3.2 起）。
 5. **不寫 `console.log` 進 commit**：開發時用 dev-only logger。
-6. **狀態管理**：用 Zustand，不引入 Redux。
-7. **HTTP**：用 axios，不直接用 `fetch`。
-8. **RWD**：手機優先，斷點 sm 640 / md 768 / lg 1024。Dashboard 卡片：手機 1 卡 / 平板 2 卡 / 桌機 3 卡（架構書 §9.5）。
-9. **commit 前**：`npm run lint` + `npm run typecheck` 必須通過。
+6. **commit 前**：`pnpm lint` + `pnpm typecheck` + `pnpm test` 必須通過。
+
+---
+
+## 與 backend 的工作分離
+
+| 項目 | backend | frontend |
+|------|---------|----------|
+| 套件管理 | `uv`（Python） | `pnpm`（Node.js） |
+| Lockfile | `uv.lock` | `pnpm-lock.yaml` |
+| 啟動 | `uv run uvicorn ...` | `pnpm dev` |
+| 測試 | `uv run pytest` | `pnpm test` |
+| Lint | `uv run ruff check .` | `pnpm lint` |
+| 走的是 | `localhost:8000` API | `localhost:5173` UI |
+
+**不混用工具鏈**：backend dev 在 `backend/` 內、frontend dev 在 `frontend/` 內。CI 兩條獨立 pipeline。
 
 ---
 

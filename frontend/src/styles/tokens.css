@@ -1,0 +1,41 @@
+/*
+ * Design tokens — single source of truth for AquaWatch UI.
+ *
+ * 所有顏色 / 間距 / 動效時長一律以 CSS 變數定義；
+ * tailwind.config.js 透過 var(--xxx) 引用。
+ * 改色只動本檔一處，全站自動同步。
+ *
+ * 設計定錨：Linear × 海洋監控（深色 dashboard + 青綠 accent）。
+ */
+
+:root {
+  /* Background */
+  --bg-base: #0a0e1a;
+  --bg-elevated: #111827;
+  --bg-overlay: #1f2937;
+
+  /* Borders */
+  --border-subtle: #1f2937;
+  --border-default: #374151;
+
+  /* Text */
+  --text-primary: #f9fafb;
+  --text-secondary: #9ca3af;
+  --text-tertiary: #6b7280;
+
+  /* Accent: 海洋青綠 */
+  --accent-primary: #06b6d4;
+  --accent-glow: #22d3ee;
+
+  /* Status */
+  --status-normal: #10b981;
+  --status-warning: #f59e0b;
+  --status-critical: #ef4444;
+  --status-critical-glow: #fca5a5;
+
+  /* Charts */
+  --chart-do: #06b6d4;
+  --chart-ph: #a78bfa;
+  --chart-temp: #fb923c;
+  --chart-grid: #1f2937;
+}

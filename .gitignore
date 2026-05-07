@@ -12,8 +12,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# 注意：原 `lib/` 條目改為 `/lib/`，僅忽略專案根的 lib/（Python distutils 產出），
+# 不誤殺 frontend/src/lib/（業界常見前端工具路徑）
+/lib/
+/lib64/
 parts/
 sdist/
 var/
