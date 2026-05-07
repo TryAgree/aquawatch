@@ -7,9 +7,39 @@ Version numbering uses **hybrid task-id**: `0.<phase>.<task>` (e.g. `0.1.3` = Ph
 
 ---
 
-## [Unreleased] — Phase 3 起點（T3.1+）
+## [Unreleased] — Phase 3 進行中（T3.2+）
 
-Phase 3 開始實作前端骨架（Vite + React + TypeScript + Tailwind）。
+---
+
+## [0.3.1] — 2026-05-07 — T3.1 Frontend init with design tokens
+
+### Added
+- **Vite 8 + React 19 + TypeScript 6 strict mode** 初始化（`frontend/`），用 `pnpm create vite`
+- **Tailwind CSS v3** + 自訂設計 tokens（D2=B 阿恩推翻 v4）
+  - `src/styles/tokens.css`：16 個 CSS 變數（bg/border/text/accent/status/chart）— **single source of truth**
+  - `tailwind.config.js`：colors 全走 `var(--xxx)`，改色只動 tokens.css 一處
+  - 自訂 `animate-alert-pulse` keyframes（光暈擴散，2s cubic-bezier；非 Tailwind 內建淡入淡出）
+- **字型**：Inter 400/500/600/700 + JetBrains Mono 400/500（@fontsource 本地引入，不依賴 CDN）
+- **自刻基礎元件**（`src/components/ui/`）：
+  - `Card`：bg-elevated + border-subtle + rounded-lg + p-6
+  - `Button`：primary（青綠 accent）/ ghost（border only）兩 variant + 200ms transition
+  - `StatusDot`：normal/warning/critical 三色，critical+pulse 套 alert-pulse 光暈
+  - `cn()` helper：最簡 filter+join 版（TODO(T3.3): 引入 shadcn 時改 clsx + tailwind-merge）
+- **App.tsx 設計系統 showcase**：
+  - 三張 PondCard mockup 對應 T3.3 真實樣貌（normal / warning / critical）
+  - Color tokens swatches（5 組）/ Button cases / Typography sample / footer metadata
+- **Tests**：Vitest 4 + Testing Library + jsdom + 2 smoke test 檔（6 tests passing）
+- **ESLint flat config**（D4=A strictTypeChecked + stylisticTypeChecked + Prettier）+ Prettier 3
+- **`frontend/MODULE.md`** 5 大段：配色 token 準則 / 自刻 vs shadcn 邊界 / 動效原則 / 排版規格 / API 慣例
+
+### Changed (`[ARCH]`)
+- `.gitignore` 的 `lib/` → `/lib/`（Python distutils 用，不誤殺 frontend/src/lib/）
+- ADR-0003：T3.1 frontend init supersedes T1.1 skeleton（備份 12 個占位檔內容後刪除）
+
+### Documentation
+- `CLAUDE.md` §8 推到 T3.2
+
+---
 
 ---
 

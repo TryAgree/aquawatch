@@ -89,6 +89,6 @@
 
 > 阿恩在每次新階段開始時更新此區塊。
 
-**目前階段**：Phase 2 完成 → Phase 3（前端骨架）起點
-**下一個任務**：T3.1 Vite + React + Tailwind 初始化
-**特別提醒**：T2.5 已完成（pytest-cov + 4 cascade integration + 5 edge cases + 3 contract tests + CHANGELOG.md + 5 badges + 99.2% coverage / 152 tests passing + 1 xfailed）。Phase 2 全部結束。T3.1 起 frontend/ 目錄第一次有實作，**必先讀 `frontend/MODULE.md`** 與架構書 §3.2、§9。Phase 3 開始的節奏：每個 endpoint 是一塊拼圖、主要在實作與 eager load、task 之間有依賴。T6.4 部署提前到 W3 末（架構書 §10）— 即 T3.5 完成後立刻部署，取得公開 URL 投履歷。
+**目前階段**：Phase 3（前端骨架）
+**下一個任務**：T3.2 axios client + Zustand store
+**特別提醒**：T3.1 已完成（Vite + React 19 + Tailwind v3 + 設計 tokens + Card/Button/StatusDot 自刻 + showcase + 6 tests，全綠）。設計定錨 Linear × 海洋監控（深色 + 青綠 #06B6D4）已落地於 `frontend/src/styles/tokens.css`（single source of truth）。**T3.2 起前端必讀 `frontend/MODULE.md`**（配色 token 使用準則 / 動效原則 / Async API 慣例）。**阿恩須打開 `http://localhost:5173` 視覺 review 5 分鐘**確認方向，再放行 T3.2。T6.4 部署提前到 W3 末（架構書 §10）。
