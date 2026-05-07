@@ -50,9 +50,40 @@ pnpm test:ui              # vitest UI
 
 - 新增 token 時請先想「第二個使用場景在哪」，找不到就先別加
 - 既有 token 若 PR 後降為單點使用，加 `// TODO(T6.x): orphan token, consider inlining or finding 2nd usage`
-- 範例（T3.1.1-A 落地）：`--status-warning-glow` 加入時同步在 sparkline outer ring 對 warning card 套用，與 `--status-critical-glow` 形成「兩個 glow token 同時被 sparkline 引用」的對稱使用
+- 範例（T3.1.1-A2 落地）：`--accent-glow` / `--status-warning-glow` / `--status-critical-glow` 三個 glow token 各有兩處使用點 —— PondCard 內 `<DropSparkline>` end-point ring（normal/warning/critical 三狀態各掛一張）+ `Sparkline Patterns` showcase 平行展示。stroke + glow 配對在元件層形成對稱模式，而非單一 critical 特例
 
-### 2. 自刻 vs shadcn/ui 邊界
+#### 暫時單點處理流程
+
+新加 token 若預計在後續 task 才會被第二處使用，必須：
+
+1. **記錄到當前 ADR audit 表**（標 ⚠️ 暫時單點）
+2. **註明預計激活的 task** 與激活方式
+3. **task 完成後立即重做 audit**，將該 token 升級為 ✅ 或刪除
+
+暫時單點 token 上限：**任何時刻不得超過 5 組**。超過則代表 design system 的設計過度超前實作，應審視是否回收。
+
+當前 baseline（T3.1.1-A2，見 [`docs/decisions/0004-token-audit-baseline.md`](../docs/decisions/0004-token-audit-baseline.md)）：4 組暫時單點，預計 T3.3 + T3.4 完成後降至 0。
+
+#### Pond Card 設計規則（T3.1.1-A2 落地）
+
+PondCard 是 Dashboard 主視覺元件，三狀態（normal/warning/critical）視覺契約如下：
+
+| 元素 | normal | warning | critical |
+|------|--------|---------|----------|
+| 左側 indicator bar | 不顯示 | `bg-status-warning` | `bg-status-critical` |
+| StatusDot | normal 綠 | warning 黃 | critical 紅 + `animate-status-pulse` |
+| DO 主數字色 | `text-text-primary` | `text-status-warning` | `text-status-critical` |
+| **Sparkline** | **必有** (accent-primary + accent-glow) | **必有** (status-warning + warning-glow) | **必有** (status-critical + critical-glow) |
+| Alert metadata | 不顯示 | `text-status-warning` 文字 | `text-status-critical` 文字 |
+
+**重點：Sparkline 是三狀態 PondCard 的標配元素，不是 critical 限定。** 三張 Card 都掛
+`<DropSparkline level={status} data={...} />`，stroke + glow 配對保持一致。理由：
+
+- **資訊密度對稱**：三池都顯示趨勢，使用者不用「為了看趨勢而切換 status」
+- **token 健康**：每個 glow token 至少在「三 Card 之一 + showcase」兩處使用，不會有 orphan
+- **視覺穩定**：警示池和正常池的卡片結構一致，差異只在配色 + indicator bar，掃視時不需重新適應佈局
+
+
 
 | 類別 | 來源 | T3.x 階段 |
 |------|------|----------|

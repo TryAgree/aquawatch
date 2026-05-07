@@ -60,9 +60,11 @@ export default {
       keyframes: {
         // T3.1.1-A 收斂：pulse 從整張 Card 移到 StatusDot（小範圍動效避免訊號疲勞）。
         // 警示三層次：indicator bar 顏色（狀態存在）+ Dot pulse（即時警示）+ 紅色數字（具體問題）。
+        // 0%/100% 用 --status-critical（實心紅環貼合 dot），50% 用 transparent
+        // 讓環淡出。原本 hardcode rgba(239,68,68,0) 換成 transparent 移除 hex 依賴。
         "status-pulse": {
           "0%, 100%": { boxShadow: "0 0 0 0 var(--status-critical)" },
-          "50%": { boxShadow: "0 0 0 4px rgba(239, 68, 68, 0)" },
+          "50%": { boxShadow: "0 0 0 4px transparent" },
         },
       },
       animation: {

@@ -2,8 +2,14 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DropSparkline } from "@/components/ui/DropSparkline";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { cn } from "@/lib/cn";
+
+// PondCard sparkline 種子資料（3 狀態各一組 8 點）。T3.2 起改從 readings API 讀。
+const SPARK_NORMAL = [5.5, 5.6, 5.7, 5.6, 5.8, 5.7, 5.85, 5.83];
+const SPARK_WARNING = [5.2, 5.0, 4.8, 4.5, 4.3, 4.1, 4.0, 3.91];
+const SPARK_CRITICAL = [5.4, 5.0, 4.6, 4.0, 3.5, 3.1, 2.9, 2.74];
 
 /**
  * T3.1.1 設計系統 showcase（refined）。
@@ -26,6 +32,7 @@ function App() {
         <ElevationScale />
         <TypographySpec />
         <PondCardsMockup />
+        <SparklinePatterns />
         <ChartPreview />
         <ButtonShowcase />
         <Footer />
@@ -328,6 +335,7 @@ function PondCardsMockup() {
           temp={28.2}
           status="normal"
           trend="↑ rising"
+          sparklineData={SPARK_NORMAL}
         />
         <PondCardMockup
           name="B 池"
@@ -338,6 +346,7 @@ function PondCardsMockup() {
           status="warning"
           trend="↓ falling"
           alertText="do_warning · 持續 12 分鐘"
+          sparklineData={SPARK_WARNING}
         />
         <PondCardMockup
           name="C 池"
@@ -348,7 +357,7 @@ function PondCardsMockup() {
           status="critical"
           trend="↓ falling"
           alertText="do_critical"
-          showSparkline
+          sparklineData={SPARK_CRITICAL}
         />
       </div>
     </Section>
@@ -364,7 +373,8 @@ interface PondCardMockupProps {
   status: "normal" | "warning" | "critical";
   trend: string;
   alertText?: string;
-  showSparkline?: boolean;
+  /** 8 點 DO 趨勢資料；三狀態 PondCard 一律顯示 sparkline（設計規則）。 */
+  sparklineData: number[];
 }
 
 function PondCardMockup(props: PondCardMockupProps) {
@@ -414,11 +424,9 @@ function PondCardMockup(props: PondCardMockupProps) {
             {props.trend}
           </span>
         </div>
-        {props.showSparkline && (
-          <div className="mt-2">
-            <DropSparkline />
-          </div>
-        )}
+        <div className="mt-2">
+          <DropSparkline data={props.sparklineData} level={props.status} />
+        </div>
       </div>
 
       {/* pH / Temp metrics */}
@@ -451,44 +459,62 @@ function PondCardMockup(props: PondCardMockupProps) {
   );
 }
 
-/** Mini sparkline：60×20 SVG，DO 從 5.x 跌到 2.74。手刻不依賴 Recharts。 */
-function DropSparkline() {
-  // 8 個資料點，從 ~5.5 線性下降到 2.74 + 微抖動
-  // viewBox: 0,0,60,20，y 軸 0=高 DO=5.5、20=低 DO=2.5
-  const points = [
-    [0, 4],
-    [8, 5],
-    [16, 6],
-    [24, 8],
-    [32, 11],
-    [40, 14],
-    [48, 16],
-    [60, 18],
-  ] as const;
-  const path = points
-    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${String(x)},${String(y)}`)
-    .join(" ");
+// ---------------------------------------------------------------------------
+// Sparkline Patterns（T3.1.1-A2：token 2nd usage point + design rule visualization）
+// ---------------------------------------------------------------------------
+function SparklinePatterns() {
   return (
-    <svg
-      width="60"
-      height="20"
-      viewBox="0 0 60 20"
-      role="img"
-      aria-label="DO declining trend mini chart"
-      className="overflow-visible"
+    <Section
+      title="Sparkline Patterns"
+      subtitle="DropSparkline 三狀態同步展示。stroke + glow 配對：每組各兩處使用點（PondCard 內 + 此 showcase），滿足 MODULE.md「Token 必有兩處使用」健康度規則。"
     >
-      <path d={path} stroke="var(--status-critical)" strokeWidth="1.5" fill="none" />
-      {/* Outer ring：用 --status-critical-glow（A-2：token 必有兩處使用） */}
-      <circle
-        cx="60"
-        cy="18"
-        r="4"
-        fill="none"
-        stroke="var(--status-critical-glow)"
-        strokeOpacity="0.4"
-      />
-      <circle cx="60" cy="18" r="2" fill="var(--status-critical)" />
-    </svg>
+      <Card>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <SparkPatternRow
+            level="normal"
+            label="normal"
+            stroke="--accent-primary"
+            glow="--accent-glow"
+            data={SPARK_NORMAL}
+          />
+          <SparkPatternRow
+            level="warning"
+            label="warning"
+            stroke="--status-warning"
+            glow="--status-warning-glow"
+            data={SPARK_WARNING}
+          />
+          <SparkPatternRow
+            level="critical"
+            label="critical"
+            stroke="--status-critical"
+            glow="--status-critical-glow"
+            data={SPARK_CRITICAL}
+          />
+        </div>
+      </Card>
+    </Section>
+  );
+}
+
+interface SparkPatternRowProps {
+  level: "normal" | "warning" | "critical";
+  label: string;
+  stroke: string;
+  glow: string;
+  data: number[];
+}
+
+function SparkPatternRow(props: SparkPatternRowProps) {
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3 bg-bg-base border border-border-subtle rounded-md">
+      <div className="text-xs uppercase tracking-wider text-text-tertiary">{props.label}</div>
+      <DropSparkline data={props.data} level={props.level} width={120} height={28} />
+      <div className="text-[11px] num text-text-tertiary leading-relaxed">
+        <div>stroke {props.stroke}</div>
+        <div>glow&nbsp;&nbsp; {props.glow}</div>
+      </div>
+    </div>
   );
 }
 
