@@ -3,12 +3,14 @@
  *
  * 所有顏色 / 間距 / 動效時長一律以 CSS 變數定義；
  * tailwind.config.js 透過 var(--xxx) 引用。
- * 改色只動本檔一處，全站自動同步。
+ * 改色 / 改間距只動本檔一處，全站自動同步。
  *
  * 設計定錨：Linear × 海洋監控（深色 dashboard + 青綠 accent）。
  */
 
 :root {
+  /* ===== Color ===== */
+
   /* Background */
   --bg-base: #0a0e1a;
   --bg-elevated: #111827;
@@ -38,4 +40,28 @@
   --chart-ph: #a78bfa;
   --chart-temp: #fb923c;
   --chart-grid: #1f2937;
+
+  /* ===== Spacing scale (4px base) ===== */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ===== Radius scale ===== */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* ===== Elevation (用 border + bg 表達，不用 shadow) =====
+   * Linear-style elevation：用層級背景色表達深淺，避免 dashboard 充滿陰影。
+   */
+  --elevation-0: var(--bg-base); /* page background */
+  --elevation-1: var(--bg-elevated); /* card / panel */
+  --elevation-2: var(--bg-overlay); /* hover / popover */
 }

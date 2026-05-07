@@ -28,9 +28,12 @@ export function Button({
       type={type}
       className={cn(
         "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-        "disabled:opacity-50 disabled:cursor-not-allowed",
-        variant === "primary" && "bg-accent-primary text-bg-base hover:bg-accent-glow",
-        variant === "ghost" && "border border-border-default text-text-primary hover:bg-bg-overlay",
+        // T3.1.1 修正：對比度 — primary disabled 40%、ghost disabled 30%（更明顯弱化）
+        "disabled:cursor-not-allowed disabled:pointer-events-none",
+        variant === "primary" &&
+          "bg-accent-primary text-bg-base hover:bg-accent-glow disabled:opacity-40",
+        variant === "ghost" &&
+          "border border-border-default text-text-primary hover:bg-bg-overlay disabled:opacity-30",
         className,
       )}
       {...rest}

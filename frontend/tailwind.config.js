@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-// 顏色全部走 var(--xxx) 讀 tokens.css，改色只動 tokens.css 一個地方。
-// tokens.css 是 single source of truth；本檔僅是 Tailwind class 對應的「索引」。
+// 所有 design tokens 走 var(--xxx) 讀 tokens.css，改色 / 改間距只動 tokens.css 一個地方。
+// tokens.css 是 single source of truth；本檔僅是 Tailwind class 的「索引」。
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   darkMode: "class",
@@ -43,7 +43,12 @@ export default {
         mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
       },
       borderRadius: {
-        // Card 圓角 8px = rounded-lg；保留預設名稱
+        // Tailwind 預設 sm/md/lg/xl/full 名稱直接映射到 tokens（保留語意）
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+        xl: "var(--radius-xl)",
+        full: "var(--radius-full)",
       },
       transitionDuration: {
         DEFAULT: "200ms",
@@ -52,10 +57,16 @@ export default {
         DEFAULT: "cubic-bezier(0, 0, 0.2, 1)", // ease-out
       },
       keyframes: {
-        // 警報「光暈擴散」動畫（取代 Tailwind 內建 animate-pulse 的淡入淡出）
+        // 警報「警示型」光暈擴散（T3.1.1 修正：移除粉紅甜味，改成乾淨紅環擴散）
         "alert-pulse": {
-          "0%, 100%": { boxShadow: "0 0 0 0 var(--status-critical-glow)" },
-          "50%": { boxShadow: "0 0 0 8px transparent" },
+          "0%, 100%": {
+            boxShadow:
+              "0 0 0 1px var(--status-critical), 0 0 0 0 rgba(239, 68, 68, 0.4)",
+          },
+          "50%": {
+            boxShadow:
+              "0 0 0 1px var(--status-critical), 0 0 0 6px rgba(239, 68, 68, 0)",
+          },
         },
       },
       animation: {
