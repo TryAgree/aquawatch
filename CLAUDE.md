@@ -89,6 +89,6 @@
 
 > 阿恩在每次新階段開始時更新此區塊。
 
-**目前階段**：Phase 2（核心 API）
-**下一個任務**：T2.5 後端單元測試覆蓋以上
-**特別提醒**：T2.4 已完成（alert_engine 6 規則 + /alerts CRUD + /readings 同步觸發 + /latest 整合 alerts + 31 tests，總計 134 通過）。Phase 2 T2.1~T2.4 業務功能完成。T2.5 任務性質為「測試覆蓋率審視 + 補強」而非新功能：134 個測試已涵蓋多數業務路徑，T2.5 主要補 edge cases（cascade、auth/IDOR 邊界、效能 query plan 等）與 coverage 報告。`alert_engine.py` 是純函式 service 範本，T4.2 anomaly_detector / T4.3 disease_risk 將 follow 同模式。
+**目前階段**：Phase 2 完成 → Phase 3（前端骨架）起點
+**下一個任務**：T3.1 Vite + React + Tailwind 初始化
+**特別提醒**：T2.5 已完成（pytest-cov + 4 cascade integration + 5 edge cases + 3 contract tests + CHANGELOG.md + 5 badges + 99.2% coverage / 152 tests passing + 1 xfailed）。Phase 2 全部結束。T3.1 起 frontend/ 目錄第一次有實作，**必先讀 `frontend/MODULE.md`** 與架構書 §3.2、§9。Phase 3 開始的節奏：每個 endpoint 是一塊拼圖、主要在實作與 eager load、task 之間有依賴。T6.4 部署提前到 W3 末（架構書 §10）— 即 T3.5 完成後立刻部署，取得公開 URL 投履歷。
