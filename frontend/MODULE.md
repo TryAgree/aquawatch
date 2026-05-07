@@ -44,6 +44,14 @@ pnpm test:ui              # vitest UI
 - **元件層使用 Tailwind class**：`bg-bg-elevated`、`text-text-primary`、`border-border-subtle` 等。**禁止 hex hardcode** 在 JSX / CSS Module。
 - **唯一例外**：showcase / 文件中為了顯示「色票對照」可寫 hex 字面（讓使用者看到實際值）。
 
+#### Token 健康度規則：必有兩處使用
+
+**每個 CSS token 必須至少有 2 處使用點。** 只用一次的 token 應該寫成 inline value 而非 token；累積無人使用的 token 是 design system 腐爛的早期徵兆（leading indicator）。
+
+- 新增 token 時請先想「第二個使用場景在哪」，找不到就先別加
+- 既有 token 若 PR 後降為單點使用，加 `// TODO(T6.x): orphan token, consider inlining or finding 2nd usage`
+- 範例（T3.1.1-A 落地）：`--status-warning-glow` 加入時同步在 sparkline outer ring 對 warning card 套用，與 `--status-critical-glow` 形成「兩個 glow token 同時被 sparkline 引用」的對稱使用
+
 ### 2. 自刻 vs shadcn/ui 邊界
 
 | 類別 | 來源 | T3.x 階段 |

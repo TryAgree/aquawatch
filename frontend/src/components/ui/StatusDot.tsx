@@ -12,8 +12,8 @@ interface StatusDotProps {
 /**
  * 圓點狀態指示器：normal=綠 / warning=黃 / critical=紅。
  *
- * critical + pulse=true：套用 alert-pulse 光暈擴散（見 tailwind.config.js
- * keyframes，2s cubic-bezier；非 Tailwind 內建的淡入淡出 animate-pulse）。
+ * critical + pulse=true：套用 status-pulse 小範圍光暈（4px 紅環擴散，
+ * T3.1.1-A 修正版：避免整張 Card pulse 造成訊號疲勞，pulse 收斂到 dot 上）。
  */
 export function StatusDot({ level, pulse = false, className }: StatusDotProps) {
   const colorClass =
@@ -30,7 +30,7 @@ export function StatusDot({ level, pulse = false, className }: StatusDotProps) {
       className={cn(
         "inline-block w-2.5 h-2.5 rounded-full",
         colorClass,
-        level === "critical" && pulse && "animate-alert-pulse",
+        level === "critical" && pulse && "animate-status-pulse",
         className,
       )}
     />

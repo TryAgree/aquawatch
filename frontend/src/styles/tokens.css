@@ -32,6 +32,7 @@
   /* Status */
   --status-normal: #10b981;
   --status-warning: #f59e0b;
+  --status-warning-glow: #fcd34d;
   --status-critical: #ef4444;
   --status-critical-glow: #fca5a5;
 

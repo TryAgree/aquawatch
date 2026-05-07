@@ -104,6 +104,7 @@ const SWATCHES: { group: string; tokens: [string, string][] }[] = [
     tokens: [
       ["--status-normal", "#10B981"],
       ["--status-warning", "#F59E0B"],
+      ["--status-warning-glow", "#FCD34D"],
       ["--status-critical", "#EF4444"],
       ["--status-critical-glow", "#FCA5A5"],
     ],
@@ -128,7 +129,10 @@ function ColorSwatches() {
             <div className="text-xs uppercase tracking-wider text-text-tertiary mb-2">
               {g.group}
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}
+            >
               {g.tokens.map(([varName, hex]) => (
                 <div
                   key={varName}
@@ -365,7 +369,8 @@ interface PondCardMockupProps {
 
 function PondCardMockup(props: PondCardMockupProps) {
   return (
-    <Card className={cn("relative", props.status === "critical" && "animate-alert-pulse")}>
+    <Card className="relative">
+      {/* T3.1.1-A 收斂：移除整張 Card 的 pulse；警示由 dot pulse + bar + 紅數字三層表達 */}
       {/* T3.1.1 強化 3：左側 2px 垂直 indicator bar 取代右上 badge */}
       {props.status !== "normal" && (
         <div
@@ -473,6 +478,15 @@ function DropSparkline() {
       className="overflow-visible"
     >
       <path d={path} stroke="var(--status-critical)" strokeWidth="1.5" fill="none" />
+      {/* Outer ring：用 --status-critical-glow（A-2：token 必有兩處使用） */}
+      <circle
+        cx="60"
+        cy="18"
+        r="4"
+        fill="none"
+        stroke="var(--status-critical-glow)"
+        strokeOpacity="0.4"
+      />
       <circle cx="60" cy="18" r="2" fill="var(--status-critical)" />
     </svg>
   );
@@ -482,10 +496,11 @@ function DropSparkline() {
 // Chart Preview（T3.1.1 強化 7：T3.4 MetricChart 視覺契約）
 // ---------------------------------------------------------------------------
 function ChartPreview() {
-  // 24 個資料點（每小時一筆），DO 從 7.5 mg/L 在傍晚下跌到 5.8
-  // viewBox: 0,0,600,200。padding：左 40（Y label）右 60（last point label）上 16 下 24
+  // 24 個資料點（每小時一筆 0:00-23:00），DO 從 7.6 mg/L 經午後高峰再下跌到 5.83
+  // viewBox: 0,0,600,220（多 20px 容納 X 軸時間刻度）
+  // padding：左 40（Y label）右 60（last point label）上 16 下 44（X label + tick gap）
   // Y 軸範圍 0-12 mg/L，4 條 grid lines（0/4/8/12）
-  // X 軸範圍 0-23h，無 X label（簡化）
+  // X 軸 5 個刻度：00 / 06 / 12 / 18 / 24（凌晨 02-06 區段顏色微突出，§1 痛點 #1 重點時段）
   const data = [
     7.6, 7.4, 7.2, 7.0, 6.9, 6.8, 6.9, 7.1, 7.4, 7.8, 8.1, 8.3, 8.4, 8.3, 8.0, 7.5, 6.9, 6.4, 6.0,
     5.9, 5.8, 5.7, 5.78, 5.83,
@@ -493,15 +508,13 @@ function ChartPreview() {
   const xLeft = 40;
   const xRight = 540;
   const yTop = 16;
-  const yBottom = 176; // 200 - 24
+  const yBottom = 176; // 圖表底部（X 軸刻度在底下）
   const yMax = 12;
   const xStep = (xRight - xLeft) / (data.length - 1);
   const yPx = (v: number) => yBottom - (v / yMax) * (yBottom - yTop);
   const xPx = (i: number) => xLeft + i * xStep;
   const path = data
-    .map(
-      (v, i) => `${i === 0 ? "M" : "L"}${xPx(i).toFixed(1)},${yPx(v).toFixed(1)}`,
-    )
+    .map((v, i) => `${i === 0 ? "M" : "L"}${xPx(i).toFixed(1)},${yPx(v).toFixed(1)}`)
     .join(" ");
   const lastX = xPx(data.length - 1);
   const lastY = yPx(data[data.length - 1] ?? 0);
@@ -509,16 +522,21 @@ function ChartPreview() {
   const criticalY = yPx(4);
 
   const yGridValues = [0, 4, 8, 12];
+  // X 軸刻度：每 6 小時，hour 索引 0/6/12/18/23（最後是 23 不是 24，data 是 24 點）
+  const xTicks = [0, 6, 12, 18, 23] as const;
+  // 凌晨 02-06 是養殖場最危險時段（架構書 §1 痛點 #1：凌晨缺氧暴斃）
+  // 在 X 軸刻度上微突出 06 那筆（顏色用 status-warning，提示「這時段最危險」）
+  const dawnHighlightHour = 6;
 
   return (
     <Section
       title="Chart Preview"
-      subtitle="T3.4 MetricChart（Recharts）將還原此視覺：grid 4 線、critical zone 淺紅、青綠 DO 線、last point label。"
+      subtitle="DO 24h trend (last 24 hours) — T3.4 MetricChart（Recharts）將還原此視覺：grid 4 線、critical zone 淺紅、青綠 DO 線、last point label、X 軸時間刻度（凌晨 02-06 為 §1 痛點重點時段）。"
     >
       <Card>
         <svg
           width="100%"
-          viewBox="0 0 600 200"
+          viewBox="0 0 600 220"
           role="img"
           aria-label="DO 24h trend chart preview"
           className="overflow-visible"
@@ -586,6 +604,44 @@ function ChartPreview() {
           >
             DO 5.83
           </text>
+          {/* X 軸時間刻度：每 6 小時 + 凌晨 02-06 警示色（架構書 §1 痛點 #1 重點時段） */}
+          {xTicks.map((h, i) => {
+            const labelHour = i === xTicks.length - 1 ? 24 : h;
+            const isDawn = h === dawnHighlightHour;
+            const dataIndex = i === xTicks.length - 1 ? data.length - 1 : h;
+            return (
+              <g key={h}>
+                <line
+                  x1={xPx(dataIndex)}
+                  x2={xPx(dataIndex)}
+                  y1={yBottom}
+                  y2={yBottom + 4}
+                  stroke="var(--chart-grid)"
+                  strokeWidth="1"
+                />
+                <text
+                  x={xPx(dataIndex)}
+                  y={yBottom + 18}
+                  fontSize="10"
+                  fill={isDawn ? "var(--status-warning)" : "var(--text-tertiary)"}
+                  textAnchor="middle"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {labelHour.toString().padStart(2, "0")}
+                </text>
+              </g>
+            );
+          })}
+          <text
+            x={xRight + 8}
+            y={yBottom + 18}
+            fontSize="10"
+            fill="var(--text-tertiary)"
+            textAnchor="start"
+            fontFamily="JetBrains Mono, monospace"
+          >
+            hour
+          </text>
         </svg>
         <div className="mt-3 flex items-center gap-4 text-[11px] num text-text-tertiary">
           <span className="flex items-center gap-1.5">
@@ -598,6 +654,10 @@ function ChartPreview() {
               style={{ backgroundColor: "rgba(239, 68, 68, 0.06)" }}
             />
             critical zone (DO &lt; 4.0)
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-2 h-2 rounded-full bg-status-warning" />
+            dawn 02-06 (§1 痛點 #1 重點時段)
           </span>
           <span className="ml-auto">// TODO(T3.4): replace with Recharts impl</span>
         </div>

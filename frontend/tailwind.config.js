@@ -28,6 +28,7 @@ export default {
         status: {
           normal: "var(--status-normal)",
           warning: "var(--status-warning)",
+          "warning-glow": "var(--status-warning-glow)",
           critical: "var(--status-critical)",
           "critical-glow": "var(--status-critical-glow)",
         },
@@ -57,20 +58,15 @@ export default {
         DEFAULT: "cubic-bezier(0, 0, 0.2, 1)", // ease-out
       },
       keyframes: {
-        // 警報「警示型」光暈擴散（T3.1.1 修正：移除粉紅甜味，改成乾淨紅環擴散）
-        "alert-pulse": {
-          "0%, 100%": {
-            boxShadow:
-              "0 0 0 1px var(--status-critical), 0 0 0 0 rgba(239, 68, 68, 0.4)",
-          },
-          "50%": {
-            boxShadow:
-              "0 0 0 1px var(--status-critical), 0 0 0 6px rgba(239, 68, 68, 0)",
-          },
+        // T3.1.1-A 收斂：pulse 從整張 Card 移到 StatusDot（小範圍動效避免訊號疲勞）。
+        // 警示三層次：indicator bar 顏色（狀態存在）+ Dot pulse（即時警示）+ 紅色數字（具體問題）。
+        "status-pulse": {
+          "0%, 100%": { boxShadow: "0 0 0 0 var(--status-critical)" },
+          "50%": { boxShadow: "0 0 0 4px rgba(239, 68, 68, 0)" },
         },
       },
       animation: {
-        "alert-pulse": "alert-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        "status-pulse": "status-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
       },
     },
   },
