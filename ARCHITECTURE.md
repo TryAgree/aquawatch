@@ -472,5 +472,13 @@ User (1) ──< (N) Pond (1) ──< (N) Reading
 
 ## 13. 變更管理
 
-修改本文件需在 commit message 中註明 `[ARCH]`，並在 `README.md` 的 Changelog 區塊記錄一筆。
+修改本文件需在 commit message 中註明 `[ARCH]`，並同時在兩處更新：
+
+1. **`README.md` Changelog 區塊**：簡短一行索引（含 commit hash 與一句話描述）
+2. **`CHANGELOG.md`（專案根，Keep a Changelog 格式）**：人類可讀詳細版，按 task 為單位（Added / Changed / Fixed / Coverage 分類）
+
+兩者並存的職責分離：
+- README Changelog = 「`[ARCH]` 修訂索引」，幫助快速 grep 架構異動歷史
+- CHANGELOG.md = 「人類可讀的版本紀錄」，給未來的自己 / 合作者 / 面試官看
+
 Claude Code 不得在未更新本文件的情況下偏離規格。

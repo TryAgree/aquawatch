@@ -1,8 +1,12 @@
 # AquaWatch — 水產養殖場智慧監控系統
 
-> 為小型家庭式養殖戶設計的水質監控、病害早期預警與日誌報表系統。
+![python](https://img.shields.io/badge/python-3.11+-blue)
+![fastapi](https://img.shields.io/badge/fastapi-0.110+-green)
+![coverage](backend/badges/coverage.svg)
+![tests](https://img.shields.io/badge/tests-152%20passing-success)
+![phase](https://img.shields.io/badge/phase-2%2F3%20complete-orange)
 
-**狀態**：🚧 Phase 1: Skeleton
+> 為小型家庭式養殖戶設計的水質監控、病害早期預警與日誌報表系統。
 
 ---
 
@@ -14,12 +18,37 @@
 
 ## Quick Start
 
-> 待 Phase 1 完成後填入。
+```bash
+# 1. Clone + 安裝依賴
+git clone <repo-url> aquawatch
+cd aquawatch/backend
+uv sync                              # 安裝 backend + simulator (path dep)
+cp .env.example .env
+
+# 2. 重置 + 灌 demo 資料（1 user + 3 ponds + 2736 readings）
+uv run python -m app.reset_db
+
+# 3. 啟動 API server（保持這個視窗開著）
+uv run uvicorn app.main:app --port 8000
+# Swagger UI: http://localhost:8000/docs
+
+# 4. 另開一個 terminal 跑模擬器（缺氧 demo 情境）
+cd aquawatch/backend
+uv run aquawatch-simulator --pond-id 1 --interval-seconds 5 \
+    --duration-seconds 60 --profile low_oxygen \
+    --output http --http-url http://localhost:8000
+
+# 5. 觀察結果
+#    GET http://localhost:8000/api/v1/ponds/1/latest   → status.level=critical
+#    GET http://localhost:8000/api/v1/alerts           → 中文警報訊息
+```
+
+跑測試 / 看覆蓋率：
 
 ```bash
-# (TODO: T1.2 後填入後端啟動指令)
-# (TODO: T3.1 後填入前端啟動指令)
-# (TODO: T1.5 後填入模擬器啟動指令)
+cd backend
+uv run pytest                                          # 跑全部 152 測試
+uv run pytest --cov=app --cov=simulator --cov-report=term-missing
 ```
 
 ---
@@ -73,8 +102,12 @@
 
 ## Changelog
 
+> `README.md` Changelog 段為 **`[ARCH]` 修訂索引**，幫助快速 grep 架構異動歷史。
+> 詳細人類可讀版本紀錄見 [`CHANGELOG.md`](CHANGELOG.md)（Keep a Changelog 格式）。
+
 格式：`[type] YYYY-MM-DD — 說明`。`[ARCH]` 代表異動 `ARCHITECTURE.md`。
 
+- `[ARCH]` 2026-05-07 — §13 變更管理章節新增 `CHANGELOG.md` 與 README Changelog 段並存的職責分離說明。
 - `[ARCH]` 2026-05-07 — §5.2 alert.category 列舉重定義（原 `do_low` 拆為 `do_critical` / `do_warning` / `do_predicted`，新增 `temp_low`）；§6.2 `/alerts` 加 `?since=<ISO8601>` 參數；§7.1 補完 do_warning 持續判定（連續且 ≥ 3 筆樣本）；§7.2 補 critical 穿透去抖動的設計依據（架構書 §1 痛點 #1）。
 - `[ARCH]` 2026-05-07 — §6.2 新增 `POST /ponds/{id}/readings/batch`（最多 1000 筆/次，atomic）；補完 `?range&limit` 描述。
 - `[ARCH]` 2026-05-06 — §4 simulator 改為 src layout（`simulator/src/simulator/{__init__.py, profiles.py, main.py}`），並把原 `simulator.py` 改名 `main.py` 解決 flat layout 下 package/module 同名衝突。透過 uv path dependency 讓 backend 可 import。
