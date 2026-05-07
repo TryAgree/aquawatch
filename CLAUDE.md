@@ -92,3 +92,7 @@
 **目前階段**：Phase 3（前端骨架）
 **下一個任務**：T3.2 axios client + Zustand store
 **特別提醒**：T3.1 已完成（Vite + React 19 + Tailwind v3 + 設計 tokens + Card/Button/StatusDot 自刻 + showcase + 6 tests，全綠）。設計定錨 Linear × 海洋監控（深色 + 青綠 #06B6D4）已落地於 `frontend/src/styles/tokens.css`（single source of truth）。**T3.2 起前端必讀 `frontend/MODULE.md`**（配色 token 使用準則 / 動效原則 / Async API 慣例）。**阿恩須打開 `http://localhost:5173` 視覺 review 5 分鐘**確認方向，再放行 T3.2。T6.4 部署提前到 W3 末（架構書 §10）。
+
+**Token audit re-check gates**（baseline 見 ADR-0004）：
+- ⚠️ T3.3 完工檢查必含：重做 token audit，`--radius-xl` 與 `--space-*` 應升級為 ✅
+- ⚠️ T3.4 完工檢查必含：重做 token audit，`--chart-ph` 與 `--chart-temp` 應升級為 ✅
