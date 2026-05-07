@@ -204,6 +204,50 @@ async def predict_do_30min(db: AsyncSession, pond_id: int) -> float | None: ...
 
 ---
 
+## 測試覆蓋率原則
+
+**我們不追求 100% coverage**。當前數字（**~99%**）反映的是「業務邏輯模組充分測試 + boilerplate 適度標 pragma」的結果。
+
+### 目標（依模組類型分層）
+
+| 模組類型 | 目標 | 範例 | 理由 |
+|----------|------|------|------|
+| `app/services/`（純函式商業邏輯） | **≥ 90%** | predictor、alert_engine | 業務正確性的核心，必須充分測試 |
+| `app/api/`（HTTP endpoint） | **≥ 90%** | ponds、readings、alerts、status | 對外契約，每條路徑都該守護 |
+| `app/models/` + `app/schemas/`（資料層） | **100%** 自然達成 | — | 純 declarative，宣告即正確 |
+| `app/main.py`（lifespan、handler） | **≥ 60%** | — | Boilerplate；lifespan body 難測 |
+| `app/database.py`（engine、PRAGMA hook） | **≥ 60%** | — | Boilerplate |
+| CLI 腳本（init_db / seed_db / reset_db） | omit 不算 | — | 由 ORM 與 service 層測試間接覆蓋 |
+
+### `# pragma: no cover` 使用準則
+
+- ✅ **defensive raise / early return**：呼叫端守備已涵蓋的不可達分支
+- ✅ **CLI `if __name__ == "__main__":`** 入口（已在 `[tool.coverage.report] exclude_lines` 全域排除）
+- ✅ **`KeyboardInterrupt` handler**：互動中斷在 in-process 測試難精確觸發
+- ✅ **PG-only / SQLite-only 分支**：環境一致性下不會走的 path
+- ❌ **絕不**為了衝 100% 標 pragma 在「真有業務意義但懶得測」的程式碼上
+
+### 跑覆蓋率
+
+```bash
+cd backend
+uv run pytest --cov=app --cov=simulator --cov-report=term-missing --cov-report=html
+# 報告：htmlcov/index.html
+# 終端：term-missing 顯示 missing line numbers
+```
+
+更新徽章：
+
+```bash
+uv run pytest --cov=app --cov=simulator --cov-report=xml
+PYTHONUTF8=1 uv run genbadge coverage -i coverage.xml -o badges/coverage.svg
+git add badges/coverage.svg && git commit -m "chore: refresh coverage badge"
+```
+
+> `# TODO(T6.4): 部署設定 CI 後，coverage 徽章改用 GitHub Actions 自動產生 + commit，避免本地手動 regenerate 的 dirty diff`
+
+---
+
 ## 測試組織約定
 
 專案級規約（不只 Windows，跨平台都需要）。
@@ -269,7 +313,21 @@ Get-NetTCPConnection -LocalPort 8000 -State Listen -EA 0 | %{ Stop-Process -Id $
 
 或乾脆換個 port 啟動驗證（`--port 8770`）。長期解：不要在 git-bash 用 `&` 背景跑 uvicorn；用 PowerShell 的 `Start-Process` 或開另一個 terminal window。
 
-### 4. SQLite 檔案被 Windows process lock 後無法刪除
+### 4. genbadge 讀 coverage.xml 時 cp950 編碼炸（中文路徑）
+
+**症狀**：`uv run genbadge coverage -i coverage.xml -o badges/coverage.svg` 噴 `UnicodeDecodeError: 'cp950' codec can't decode byte 0x8c`。
+
+**根因**：`coverage.xml` 含中文路徑（`C:\Users\st098\OneDrive\桌面\養殖專案\...`），genbadge 內部 `open()` 用 Windows locale 編碼讀檔。
+
+**對策**：跑 genbadge 時設 `PYTHONUTF8=1`：
+
+```bash
+PYTHONUTF8=1 uv run genbadge coverage -i coverage.xml -o badges/coverage.svg
+```
+
+或在 cmd 用 `set PYTHONUTF8=1 &&`、PowerShell 用 `$env:PYTHONUTF8=1;`。
+
+### 5. SQLite 檔案被 Windows process lock 後無法刪除
 
 **症狀**：`rm aquawatch.db` 回 `Device or resource busy`。
 

@@ -3,6 +3,16 @@
 > 完整 OpenAPI schema 可在 server 啟動後於 `http://localhost:8000/docs`（Swagger UI）瀏覽。
 > 本文件補充架構書 §6 中無法用 Pydantic schema 表達的部分（錯誤格式、業務語意等）。
 
+## 目錄
+
+- [Base URL](#base-url)
+- [錯誤格式（Error Envelope）](#錯誤格式error-envelope)
+- [Endpoints — `/ponds`（T2.1）](#endpoints--pondst21)
+- [Endpoints — `/readings`（T2.2）](#endpoints--readingst22)
+- [Endpoints — `/ponds/{id}/latest`（T2.3）](#endpoints--pondsidlatestt23)
+- [Endpoints — `/alerts`（T2.4）](#endpoints--alertst24)
+- [Schema 設計守則](#schema-設計守則)
+
 ---
 
 ## Base URL
