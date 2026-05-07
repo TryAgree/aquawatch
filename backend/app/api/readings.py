@@ -228,7 +228,7 @@ async def create_reading(
     except IntegrityError as e:
         await db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "READING_INTEGRITY_ERROR", "message": str(e.orig)},
         ) from e
 
@@ -271,7 +271,7 @@ async def create_readings_batch(
     except IntegrityError as e:
         await db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={
                 "code": "BATCH_INTEGRITY_ERROR",
                 "message": f"Batch insert failed: {e.orig}",

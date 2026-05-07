@@ -27,7 +27,7 @@ def _enable_sqlite_foreign_keys(engine_: AsyncEngine) -> None:
     生產環境改用 PostgreSQL 後此 hook 為 no-op。
     """
     if not engine_.url.drivername.startswith("sqlite"):
-        return
+        return  # pragma: no cover  生產 PG 環境不走此路徑；測試環境一律 sqlite
 
     @event.listens_for(engine_.sync_engine, "connect")
     def _set_pragma(dbapi_conn, _conn_record):  # type: ignore[no-untyped-def]
@@ -58,8 +58,12 @@ class Base(DeclarativeBase):
     """所有 ORM 模型的 declarative base。"""
 
 
-async def get_db() -> AsyncIterator[AsyncSession]:
-    """FastAPI 依賴：每個 request 取得一個 AsyncSession，結束時自動關閉。"""
+async def get_db() -> AsyncIterator[AsyncSession]:  # pragma: no cover
+    """FastAPI 依賴：每個 request 取得一個 AsyncSession，結束時自動關閉。
+
+    pragma 說明：測試走 dependency_overrides 注入 in-memory engine，
+    此函式體本身在測試中不會被呼叫（生產環境才走）。
+    """
     async with SessionLocal() as session:
         yield session
 

@@ -37,6 +37,7 @@ ENV/
 .coverage
 .coverage.*
 htmlcov/
+coverage.xml
 .tox/
 .nox/
 coverage.xml

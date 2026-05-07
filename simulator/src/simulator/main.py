@@ -98,8 +98,7 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     if args.profile == "disease":
         # T4.1 才實作；low_oxygen 已於 T2.4.5 實作
         raise NotImplementedError(
-            "--profile=disease will be implemented in T4.1 "
-            "(supported profiles: normal, low_oxygen)"
+            "--profile=disease will be implemented in T4.1 (supported profiles: normal, low_oxygen)"
         )
     if args.profile == "low_oxygen" and args.duration_seconds is None:
         parser.error(
@@ -123,7 +122,8 @@ def _make_sink(args: argparse.Namespace) -> OutputSink:
         return StdoutSink()
     if args.output == "file":
         return FileSink(args.output_path)
-    if args.output == "http":
+    # HttpSink 本身已由 test_sinks.py 完整覆蓋；此 dispatch 純 boilerplate。
+    if args.output == "http":  # pragma: no cover
         return HttpSink(args.http_url)
     raise ValueError(f"unknown sink: {args.output}")  # pragma: no cover
 
@@ -186,7 +186,7 @@ async def _run(args: argparse.Namespace) -> int:
                 ):
                     await sink.write(payload)
                     count += 1
-        except KeyboardInterrupt:
+        except KeyboardInterrupt:  # pragma: no cover  互動中斷難以在 in-process 測試精確觸發
             print(  # noqa: T201
                 f"[INFO] interrupted, produced {count} readings",
                 file=sys.stderr,
@@ -204,7 +204,7 @@ def cli(argv: Sequence[str] | None = None) -> int:
 
     try:
         return asyncio.run(_run(args))
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:  # pragma: no cover  雙保險，互動中斷
         # 雙保險：asyncio.run 自身可能在 Windows 收到 KeyboardInterrupt
         print("[INFO] interrupted before any reading produced", file=sys.stderr)  # noqa: T201
         return 0

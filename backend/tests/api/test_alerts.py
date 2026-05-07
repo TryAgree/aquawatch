@@ -246,6 +246,42 @@ async def test_resolve_alert_404_when_missing(
     assert "detail" not in body
 
 
+# ---------------------------------------------------------------------------
+# T2.5：Edge cases
+# ---------------------------------------------------------------------------
+async def test_alerts_for_pond_with_no_readings(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """T2.5 edge case：池無 readings 但有 manually-seeded alert 仍可查到。
+
+    業務情境：admin 手動標警報 / 從外部系統 import alerts，但 readings
+    尚未灌入。守護 GET /alerts 不依賴 readings 存在性。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    alert_id = await _seed_alert(test_engine, pond_id=pond_id)
+
+    resp = await client_with_demo_user.get("/api/v1/alerts")
+    body = resp.json()
+    assert len(body) == 1
+    assert body[0]["id"] == alert_id
+
+
+async def test_alerts_since_future_returns_empty(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """T2.5 edge case：?since=未來時間 → 200 + []（合法但無資料）。
+
+    守護邊界：since 不該被視為非法輸入；空 list 是正確業務語意。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    await _seed_alert(test_engine, pond_id=pond_id)
+
+    future = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    resp = await client_with_demo_user.get("/api/v1/alerts", params={"since": future})
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
 async def test_resolve_alert_writes_to_db(
     client_with_demo_user: AsyncClient, test_engine: AsyncEngine
 ) -> None:

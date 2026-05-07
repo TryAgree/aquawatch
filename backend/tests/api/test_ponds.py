@@ -228,6 +228,29 @@ async def test_patch_pond_allows_species_change(
 # ---------------------------------------------------------------------------
 # Envelope 格式守護
 # ---------------------------------------------------------------------------
+async def test_envelope_for_generic_http_exception(
+    client_with_demo_user: AsyncClient,
+) -> None:
+    """T2.5：守護 envelope handler 的 detail-not-dict 分支契約。
+
+    HTTPException 的 detail 可能是 dict (`{"code","message"}`) 或 raw
+    string。Envelope handler 的存在意義就是「無論哪種，輸出格式一致」。
+    這個測試守護的是這個承諾，而不是 coverage 數字。
+
+    取自 starlette 內建 404（FastAPI 對未匹配路徑的預設 detail="Not Found"
+    raw string），這正是非 dict detail 的典型情境。
+    """
+    # 404 預設走 starlette 內建，detail 是 raw string "Not Found"
+    resp = await client_with_demo_user.get("/api/v1/this-route-does-not-exist")
+    assert resp.status_code == 404
+    body = resp.json()
+    # 必為 envelope 格式，不是預設 {"detail": "Not Found"}
+    assert "error" in body
+    assert "detail" not in body
+    assert body["error"]["code"] == "HTTP_404"
+    assert body["error"]["message"] == "Not Found"
+
+
 async def test_validation_error_returns_envelope_format(
     client_with_demo_user: AsyncClient,
 ) -> None:

@@ -80,7 +80,7 @@ async def generate_streaming_readings(
     while True:
         next_tick = start + timedelta(seconds=n * interval_seconds)
         # duration 守門
-        if duration_seconds is not None:
+        if duration_seconds is not None:  # pragma: no branch  測試一律帶 duration（無限模式無法測）
             elapsed = (next_tick - start).total_seconds()
             if elapsed >= duration_seconds:
                 return

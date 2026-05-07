@@ -441,6 +441,51 @@ async def test_create_batch_atomic_on_db_error(
 # ---------------------------------------------------------------------------
 # T2.4：警報觸發整合
 # ---------------------------------------------------------------------------
+async def test_create_reading_atomic_on_db_error(
+    client_with_demo_user: AsyncClient,
+    test_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T2.5：單筆 POST 的 IntegrityError 路徑（與 batch atomic 對稱）。
+
+    Batch 有 test_create_batch_atomic_on_db_error 守護，但單筆路徑
+    （app/api/readings.py:228-230）之前漏測。同手法 monkeypatch flush
+    強制 raise，驗證 422 + READING_INTEGRITY_ERROR + DB rollback。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+
+    # 先 seed 1 筆作為「rollback 後仍應存在」的對照
+    seed_resp = await client_with_demo_user.post(
+        f"/api/v1/ponds/{pond_id}/readings",
+        json=_valid_reading_payload(),
+    )
+    assert seed_resp.status_code == 201
+
+    from sqlalchemy.ext.asyncio import AsyncSession as ASClass
+
+    original_flush = ASClass.flush
+
+    async def flaky_flush(self):  # type: ignore[no-untyped-def]
+        raise IntegrityError("simulated", params=None, orig=Exception("simulated FK violation"))
+
+    monkeypatch.setattr(ASClass, "flush", flaky_flush)
+
+    try:
+        resp = await client_with_demo_user.post(
+            f"/api/v1/ponds/{pond_id}/readings",
+            json=_valid_reading_payload(),
+        )
+        assert resp.status_code == 422
+        assert resp.json()["error"]["code"] == "READING_INTEGRITY_ERROR"
+    finally:
+        monkeypatch.setattr(ASClass, "flush", original_flush)
+
+    # rollback 完整：DB 內仍只 1 筆（seed 那筆），不是 1+部分
+    list_resp = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/readings")
+    assert list_resp.status_code == 200
+    assert len(list_resp.json()) == 1, "atomic 失敗：rollback 沒清乾淨"
+
+
 async def test_post_reading_triggers_do_critical_alert(
     client_with_demo_user: AsyncClient, test_engine: AsyncEngine
 ) -> None:
@@ -527,6 +572,44 @@ async def test_post_batch_triggers_alerts_atomic_with_readings(
         )
         critical_alerts = result.scalars().all()
         assert len(critical_alerts) == 3, "critical 穿透去抖動：3 筆都應建立"
+
+
+# ---------------------------------------------------------------------------
+# T2.5：Edge cases
+# ---------------------------------------------------------------------------
+async def test_create_batch_with_identical_timestamps(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """T2.5 edge case：同 measured_at 的 batch 仍 atomic 寫入。
+
+    SQLite 對 (pond_id, measured_at) 索引相同值排序不穩定；驗證 batch
+    寫入仍成功、3 筆都進 DB（非 unique 約束擋下）。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    same_t = datetime.now(UTC) - timedelta(minutes=5)
+    readings = [_valid_reading_payload(measured_at=same_t, do_mg_l=5.0 + i * 0.1) for i in range(3)]
+    resp = await client_with_demo_user.post(
+        f"/api/v1/ponds/{pond_id}/readings/batch",
+        json={"readings": readings},
+    )
+    assert resp.status_code == 201
+    assert len(resp.json()) == 3
+
+
+async def test_list_readings_range_7d_with_only_24h_data(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """T2.5 edge case：?range=7d 但資料只有 24h 內 → 回部分覆蓋（不報錯）。"""
+    user_id = await _get_demo_user_id(test_engine)
+    now = datetime.now(UTC)
+    times = [now - timedelta(hours=h) for h in (1, 6, 12, 23)]
+    pond_id = await _seed_pond_and_readings(test_engine, user_id=user_id, times=times)
+
+    resp = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/readings?range=7d")
+    assert resp.status_code == 200
+    body = resp.json()
+    # 4 筆全部在 7d 內
+    assert len(body) == 4
 
 
 async def test_create_batch_404_for_other_user_pond(

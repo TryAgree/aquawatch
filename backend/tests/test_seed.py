@@ -154,6 +154,24 @@ async def test_reset_with_seed_creates_demo_data(
     assert result.readings_count == 1008 + 1008 + 720
 
 
+async def test_reset_db_idempotent_on_seeded_db(test_engine: AsyncEngine) -> None:
+    """T2.5 edge case：reset() 在已 seed 過的 DB 上重複跑（dev DX 守備）。
+
+    業務情境：dev 改 schema 後重複 reset_db。第一次 reset 灌資料，
+    第二次再 reset 應不出錯（drop_all 容忍 + create_all 冪等 + seed 從零開始）。
+    """
+    # 第一次 reset → 灌 demo 資料
+    result1 = await reset(test_engine, with_seed=True)
+    assert isinstance(result1, SeedResult)
+    assert len(result1.pond_ids) == 3
+
+    # 第二次 reset → 同樣成功，pond_ids 應重新從 1 開始（drop 後 sqlite autoincrement 重置）
+    result2 = await reset(test_engine, with_seed=True)
+    assert isinstance(result2, SeedResult)
+    assert len(result2.pond_ids) == 3
+    assert result2.readings_count == result1.readings_count
+
+
 def test_seed_module_exports() -> None:
     """SeedResult 應從 app.seed_db 公開可 import（T2 整合測試會用）。"""
     assert "SeedResult" in seed_db.__all__

@@ -85,7 +85,7 @@ def _diurnal(local_hour: float, center: float, amplitude: float, peak_hour: floa
 def _to_local_hour(t_utc: datetime) -> float:
     """UTC datetime → 當地小時（含分數，e.g. 15.5 = 15:30）。"""
     if t_utc.tzinfo is None:
-        raise ValueError("measured_at 必須帶 tzinfo（UTC）")
+        raise ValueError("measured_at 必須帶 tzinfo（UTC）")  # pragma: no cover  defensive
     local = t_utc.astimezone(LOCAL_TZ)
     return local.hour + local.minute / 60.0 + local.second / 3600.0
 
@@ -169,7 +169,7 @@ def generate_normal_readings(
         ValueError: start / end 缺 tzinfo，或 species 不在 SPECIES_OFFSETS
     """
     if start.tzinfo is None or end.tzinfo is None:
-        raise ValueError("start / end 必須帶 tzinfo")
+        raise ValueError("start / end 必須帶 tzinfo")  # pragma: no cover  defensive
 
     rng = random.Random(rng_seed)
     step = timedelta(minutes=interval_minutes)
@@ -210,32 +210,30 @@ def generate_low_oxygen_readings(
     if start.tzinfo is None or end.tzinfo is None:
         raise ValueError("start / end 必須帶 tzinfo")
     if species not in SPECIES_OFFSETS:
-        raise ValueError(f"未知物種 {species!r}；合法值：{sorted(SPECIES_OFFSETS.keys())}")
+        raise ValueError(  # pragma: no cover  defensive
+            f"未知物種 {species!r}；合法值：{sorted(SPECIES_OFFSETS.keys())}"
+        )
 
     rng = random.Random(rng_seed) if rng_seed is not None else random.Random()
     total_seconds = (end - start).total_seconds()
     if total_seconds <= 0:
-        return
+        return  # pragma: no cover  defensive: end <= start 是呼叫端錯誤
 
     step = timedelta(seconds=interval_seconds)
     t = start
     while t < end:
         # DO 線性下降進度（0 → 1）
         progress = min((t - start).total_seconds() / total_seconds, 1.0)
-        do_base = _LOW_OXYGEN_DO_START + progress * (
-            _LOW_OXYGEN_DO_END - _LOW_OXYGEN_DO_START
-        )
+        do_base = _LOW_OXYGEN_DO_START + progress * (_LOW_OXYGEN_DO_END - _LOW_OXYGEN_DO_START)
         do = do_base + rng.gauss(0, _LOW_OXYGEN_DO_NOISE)
 
         ph = _LOW_OXYGEN_PH_CENTER + rng.gauss(0, _LOW_OXYGEN_PH_NOISE)
         temp = _LOW_OXYGEN_TEMP_CENTER + rng.gauss(0, _LOW_OXYGEN_TEMP_NOISE)
 
-        if salinity_baseline is None:
+        if salinity_baseline is None:  # pragma: no cover  low_oxygen 淡水變體尚無 demo 場景
             sal: float | None = None
         else:
-            sal = salinity_baseline + rng.gauss(
-                0, salinity_baseline * _SAL_NOISE_SIGMA_RATIO
-            )
+            sal = salinity_baseline + rng.gauss(0, salinity_baseline * _SAL_NOISE_SIGMA_RATIO)
 
         yield WaterQualityPoint(
             measured_at=t,

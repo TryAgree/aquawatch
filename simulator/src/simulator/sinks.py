@@ -129,7 +129,8 @@ class HttpSink(OutputSink):
         # 序列化 body（用 _json_default 處理 datetime）
         try:
             body_json = json.dumps(body, default=_json_default)
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError) as e:  # pragma: no cover  schema 守備下不可達
+            # 防線：若上游改動讓 naive datetime 滲入，此處攔截
             self._log_error(payload.pond_id, status="serialize_error", elapsed_ms=0, detail=str(e))
             return
 

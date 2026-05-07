@@ -166,3 +166,69 @@ def test_cli_duration_limit_with_file(tmp_path: Path) -> None:
     assert len(lines) >= 3
     for ln in lines:
         assert json.loads(ln)["pond_id"] == 5
+
+
+def test_cli_low_oxygen_runs_to_completion(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T2.5：守護 low_oxygen 整條 CLI 鏈 + T2.4.5 契約。
+
+    覆蓋 simulator/main.py 的 _run_low_oxygen body（L139-165）與
+    _run dispatch 分支（L177）。但更重要的是守護「契約」：
+
+    契約 1：DO 從 ~6.0 顯著下降至 ~2.5（差距 > 2.0）
+    契約 2：DO 結束值 < 4.0（真的進入低氧區間，將觸發 do_warning/critical）
+    契約 3：產出筆數合理（duration / interval ± 2，含邊界）
+
+    monkeypatch asyncio.sleep → noop：避免真實 60 秒 sleep；演算法用
+    measured_at 為錨點計算 DO，不依賴真實時鐘。
+    """
+    import asyncio
+
+    async def _instant_sleep(_delta: float) -> None:
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", _instant_sleep)
+
+    rc = cli(
+        [
+            "--pond-id",
+            "9",
+            "--profile",
+            "low_oxygen",
+            "--duration-seconds",
+            "60",
+            "--interval-seconds",
+            "5",
+            "--output",
+            "stdout",
+            "--rng-seed",
+            "42",  # 確定性，避免 noise 偶發超出範圍
+        ]
+    )
+    captured = capsys.readouterr()
+    out_lines = [ln for ln in captured.out.splitlines() if ln.strip()]
+
+    # 契約 3：12 ± 2 筆
+    assert 10 <= len(out_lines) <= 14, f"expected ~12, got {len(out_lines)}"
+    assert rc == len(out_lines)
+    assert "[OK]" in captured.err
+
+    readings = [json.loads(ln) for ln in out_lines]
+    do_values = [r["do_mg_l"] for r in readings]
+    first_do = do_values[0]
+    last_do = do_values[-1]
+
+    # 契約 1：起始 → 結束顯著下降（差距 > 2.0 mg/L）
+    assert first_do - last_do > 2.0, (
+        f"DO 未顯著下降：first={first_do}, last={last_do}, diff={first_do - last_do}"
+    )
+
+    # 契約 2：結束值 < 4.0（真的進入低氧）
+    assert last_do < 4.0, f"DO end value {last_do} not in low-oxygen zone (< 4.0)"
+
+    # 全部 source=simulator + pond_id 透傳
+    for r in readings:
+        assert r["pond_id"] == 9
+        assert r["source"] == "simulator"

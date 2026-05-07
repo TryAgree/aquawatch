@@ -245,6 +245,47 @@ async def test_latest_warnings_lists_open_alert_categories(
     assert body["status"]["level"] == "warning"
 
 
+async def test_latest_warnings_remove_after_alert_resolved(
+    client_with_demo_user: AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """T2.5 edge case：alert resolve 後 /latest warnings 即時反映。
+
+    守護「resolve → 同 transaction 內 latest 立即不含該 category」的
+    一致性。前端輪詢 /latest 期望看到 resolve 立即生效。
+    """
+    pond_id = await _create_pond_via_api(client_with_demo_user)
+    now = datetime.now(UTC)
+    await _seed_readings(test_engine, pond_id, [(now - timedelta(minutes=1), 5.0)])
+
+    from app.models import Alert, AlertCategory, AlertLevel
+
+    factory = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        alert = Alert(
+            pond_id=pond_id,
+            triggered_at=now - timedelta(minutes=10),
+            level=AlertLevel.WARNING,
+            category=AlertCategory.PH_ABNORMAL,
+            message="resolve test",
+            metric_snapshot={},
+        )
+        session.add(alert)
+        await session.commit()
+        alert_id = alert.id
+
+    # resolve 前：warnings 含 ph_abnormal
+    pre = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/latest")
+    assert "ph_abnormal" in pre.json()["status"]["warnings"]
+
+    # resolve
+    resolve_resp = await client_with_demo_user.post(f"/api/v1/alerts/{alert_id}/resolve")
+    assert resolve_resp.status_code == 200
+
+    # resolve 後：warnings 不再含 ph_abnormal
+    post = await client_with_demo_user.get(f"/api/v1/ponds/{pond_id}/latest")
+    assert "ph_abnormal" not in post.json()["status"]["warnings"]
+
+
 async def test_latest_404_envelope_format(
     client_with_demo_user: AsyncClient,
 ) -> None:
