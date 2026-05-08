@@ -68,11 +68,24 @@ T3.1.1-A2 review 揭示 design system 的 token 健康度規則（MODULE.md §1�
 | `--radius-sm` | SpacingScale bar | ColorSwatches box / ChartPreview legend | ✅ |
 | `--radius-md` | swatch wrappers / Card | Button | ✅ |
 | `--radius-lg` | `Card` 元件 | indicator bar `rounded-l-lg` | ✅ |
-| `--radius-xl` | RadiusScale demo | （T3.3 modal/dialog 將點亮） | ⚠️ 暫時單點 |
+| `--radius-xl` | RadiusScale demo | LoadingCard skeleton bar（T3.3 升級點） | ✅ |
 | `--radius-full` | `<StatusDot>` | RadiusScale demo | ✅ |
-| `--space-1..16`（8 個） | tokens.css 定義 + Tailwind class 對應 | （T3.3 layout 起會點亮） | ⚠️ 暫時單點（視為一組） |
+| `--space-1..16`（8 個） | tokens.css 定義 | T3.3 起 `tailwind.config.js` extend spacing 走 `var(--space-*)` → 全站 `p-/m-/gap-/space-y-` class 真實 read token | ✅ |
 
-**暫時單點計數**：4 組（`--chart-ph` / `--chart-temp` / `--radius-xl` / `--space-*`），未超過 5 上限。
+**暫時單點計數**：T3.3 後 **2 組**（`--chart-ph` / `--chart-temp`，預計 T3.4 Recharts 點亮），未超過 5 上限。
+
+---
+
+## T3.3 audit refresh（2026-05-08）
+
+T3.3 完工檢查依本 ADR §gate 重做 audit：
+
+| Token | T3.1.1-A2 baseline | T3.3 升級實作 | 結果 |
+|-------|--------------------|---------------|------|
+| `--radius-xl` | ⚠️ RadiusScale showcase only | LoadingCard skeleton bar `rounded-xl`（T3.3 D5 阿恩裁示：不動 PondCard 避免視覺漂移） | ✅ |
+| `--space-1..16` | ⚠️ tokens.css 定義 only | `tailwind.config.js` extend `spacing: { 1..16: var(--space-N) }` → 全站 `p-/m-/gap-/space-y-` class 直接讀 token，視覺零變化 | ✅ |
+
+剩餘暫時單點：`--chart-ph` / `--chart-temp`（T3.4 Recharts MetricChart 將點亮）。
 
 ---
 

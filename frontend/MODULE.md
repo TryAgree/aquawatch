@@ -116,7 +116,9 @@ PondCard 是 Dashboard 主視覺元件，三狀態（normal/warning/critical）�
 ### 3. 動效原則
 
 - **基準**：`transition-colors duration-200`（200ms ease-out）。`tokens.css` 已設定 `transition` 預設值。
-- **警報**：critical 等級用 `animate-alert-pulse`（光暈擴散，2s cubic-bezier；見 `tailwind.config.js` keyframes）。**不用 Tailwind 內建 `animate-pulse`**（淡入淡出語意不對）。
+- **警報**：critical 等級用 `animate-alert-pulse`（光暈擴散，2s cubic-bezier；見 `tailwind.config.js` keyframes）。
+- **警示語境**禁用 Tailwind 內建 `animate-pulse`（淡入淡出語意不符警示）。
+- **例外（T3.3 落地）**：loading skeleton 可用 Tailwind 內建 `animate-pulse` —— 中性灰呼吸感、非警示語境（見 `LoadingCard`）。
 - **禁用**：彈跳（spring）、bounce、過長 transition（> 300ms）。Linear 風格走克制路線。
 
 ### 4. 排版規格
@@ -189,6 +191,38 @@ PondCard 是 Dashboard 主視覺元件，三狀態（normal/warning/critical）�
 | `refreshX` | 強制 fetch（manual refresh / mutation 後同步） |
 | domain-specific | `selectPond(id)` / `resolveAlertById(id)` 等業務動作 |
 | `clearError` | 重置 error state |
+
+#### URL 是 source of truth（T3.3 落地）
+
+Active page-level state（active pond / 篩選器 / 排序 等）以 **URL searchParams** 為 single source of truth：
+
+- 元件 `useSearchParams()` 讀 URL → `useEffect` 同步進 store（**單向**）
+- 使用者操作 → `setSearchParams()` 改 URL → 上述 effect 自動同步 store
+- **不雙向更新**：避免 store ↔ URL 互推導致無限迴圈
+- 益處：分享連結 / 重整保留 / Back 按鈕語意正確 / SEO friendly
+
+實作模板：見 `src/pages/Dashboard.tsx`（`?pond=N` 與 `usePondsStore.activePondId` 同步）。
+
+#### Polling 慣例（T3.3 落地）
+
+- **間隔**：30s（30000ms），由 `useDashboardPolling` hook 統一驅動
+- **AbortController 守備**：每次 tick 建立新 controller；切池或 unmount 時 abort 舊 request
+  - 避免「使用者快速切 tab，舊 pond 的 polling response 蓋掉新 pond 畫面」
+  - axios client 函式（`listReadings` / `getPondLatest`）接 `signal?: AbortSignal` optional 參數
+- **Tab visible / hidden 不處理**（YAGNI；T3.5 RWD 階段才加 `visibilitychange` 暫停）
+- **不引入** React Query / SWR（T3.2 D2=A 裁示）
+
+#### Page 元件職責（T3.3 落地）
+
+Page 元件（`src/pages/*.tsx`）只組合 store + 元件，**不持業務邏輯**：
+
+- ✅ 讀 store / 派發 action / 同步 URL ↔ store
+- ✅ 組合 `<Header>` + 多個 `<PondCard>` + `<MetricChart>`
+- ❌ 不直接呼叫 `apiClient` / 寫 fetch URL
+- ❌ 不持 domain logic（如 alert severity 排序 → 移到 PondCard 內 helper）
+- ❌ 不做 case 轉換或 schema reshape
+
+複雜 hook 抽到 `src/hooks/useXXX.ts`（例：`useDashboardPolling`）。
 
 ---
 

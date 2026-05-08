@@ -1,39 +1,48 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
+import { ChartPreviewSvg } from "@/components/charts/ChartPreviewSvg";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DropSparkline } from "@/components/ui/DropSparkline";
+import { LoadingCard } from "@/components/ui/LoadingCard";
+import { ErrorCard } from "@/components/ui/ErrorCard";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { cn } from "@/lib/cn";
 
-const POND_NAMES = ["A 池", "B 池", "C 池"];
-const HERO_OPEN_ALERTS = 2;
-
-// PondCard sparkline 種子資料（3 狀態各一組 8 點）。T3.2 起改從 readings API 讀。
+// ---------------------------------------------------------------------------
+// PondCard sparkline 種子資料（3 狀態各一組 8 點）
+// ---------------------------------------------------------------------------
 const SPARK_NORMAL = [5.5, 5.6, 5.7, 5.6, 5.8, 5.7, 5.85, 5.83];
 const SPARK_WARNING = [5.2, 5.0, 4.8, 4.5, 4.3, 4.1, 4.0, 3.91];
 const SPARK_CRITICAL = [5.4, 5.0, 4.6, 4.0, 3.5, 3.1, 2.9, 2.74];
 
+const SHOWCASE_PONDS = [
+  { id: 1, name: "A 池" },
+  { id: 2, name: "B 池" },
+  { id: 3, name: "C 池" },
+];
+
 /**
- * T3.1.1 設計系統 showcase（refined）。
+ * Design System Reference 頁（/showcase）。
  *
- * 把所有 token + 自刻元件展示一次，方便阿恩 review 視覺方向是否符合
- * 「Linear × 海洋監控」設計定錨。三張 Card 對應 T3.3 真實 Dashboard
- * 樣貌（normal / warning / critical）；Chart Preview 對應 T3.4 視覺
- * 契約。確認後直接放行 T3.2-T3.4 照做。
+ * T3.3 從原 App.tsx 抽離。Hero 區塊保留作為 mockup reference，spec sections
+ * 在下方提供 token / 元件 / 排版 / 動效 等視覺契約。
  *
- * TODO(T3.3): 取代為 Dashboard route。
+ * 真實 Dashboard 在 /dashboard（pages/Dashboard.tsx）。
  */
-function App() {
+export function DesignSystemShowcase() {
   return (
     <div className="min-h-screen">
       <Header
-        activePondName="A 池"
-        pondNames={POND_NAMES}
-        openAlertsCount={HERO_OPEN_ALERTS}
+        ponds={SHOWCASE_PONDS}
+        activePondId={1}
+        openAlertsCount={2}
+        onSelectPond={() => {
+          /* showcase: 不接 callback */
+        }}
       />
-      {/* Hero：第一眼是「產品」，spec 區塊在下方 reference 用 */}
       <DashboardHero />
       <SpecDivider />
       <div className="max-w-[1440px] mx-auto px-8 lg:px-12 py-12 lg:py-16">
@@ -47,6 +56,7 @@ function App() {
         <SparklinePatterns />
         <ChartPreview />
         <ButtonShowcase />
+        <SkeletonShowcase />
         <DesignDecisions />
         <Footer />
       </div>
@@ -79,14 +89,18 @@ function SpecHeader() {
     <header className="mb-16">
       <h1 className="text-3xl font-semibold tracking-tight mb-2">AquaWatch — Design System</h1>
       <p className="text-text-secondary text-sm">
-        T3.1.2. Verify visual direction (Linear × 海洋監控) before T3.2 開工。
+        T3.3. Component reference. Real dashboard at{" "}
+        <Link to="/dashboard" className="text-accent-primary hover:underline">
+          /dashboard
+        </Link>
+        .
       </p>
     </header>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Dashboard Hero（T3.1.2：第一眼是產品，不是 token 目錄）
+// Dashboard Hero（T3.1.2 mockup）
 // ---------------------------------------------------------------------------
 function DashboardHero() {
   return (
@@ -126,7 +140,7 @@ function DashboardHero() {
         />
       </div>
       <Card>
-        <h3 className="text-sm font-mono text-text-secondary mb-4">DO 24h trend — A 池</h3>
+        <h3 className="text-sm font-mono text-text-secondary mb-4">DO 24h trend — A 池 (mockup)</h3>
         <ChartPreviewSvg width="100%" showLegend={false} showCriticalZone />
       </Card>
     </div>
@@ -237,7 +251,7 @@ function ColorSwatches() {
 }
 
 // ---------------------------------------------------------------------------
-// Spacing / Radius / Elevation scales（T3.1.1 新增）
+// Spacing / Radius / Elevation scales
 // ---------------------------------------------------------------------------
 const SPACING_TOKENS: { name: string; px: number }[] = [
   { name: "--space-1", px: 4 },
@@ -252,7 +266,10 @@ const SPACING_TOKENS: { name: string; px: number }[] = [
 
 function SpacingScale() {
   return (
-    <Section title="Spacing Scale" subtitle="4px base，遞增展示。">
+    <Section
+      title="Spacing Scale"
+      subtitle="4px base，遞增展示。T3.3 起 Tailwind class（p-/gap-/m-）真實 read var(--space-*)。"
+    >
       <Card>
         <div className="space-y-2">
           {SPACING_TOKENS.map((t) => (
@@ -282,7 +299,7 @@ const RADIUS_TOKENS: { name: string; class: string; px: string }[] = [
 
 function RadiusScale() {
   return (
-    <Section title="Radius Scale" subtitle="預設 Card 用 lg (8px)。">
+    <Section title="Radius Scale" subtitle="預設 Card 用 lg (8px)；xl (12px) 用於 LoadingCard skeleton。">
       <Card>
         <div className="flex flex-wrap gap-6">
           {RADIUS_TOKENS.map((t) => (
@@ -326,13 +343,9 @@ function ElevationScale() {
 }
 
 // ---------------------------------------------------------------------------
-// Typography（T3.1.1 加 spec block）
+// Typography
 // ---------------------------------------------------------------------------
-const TYPE_SPECS: {
-  sample: string;
-  className: string;
-  spec: string;
-}[] = [
+const TYPE_SPECS: { sample: string; className: string; spec: string }[] = [
   {
     sample: "Display 32px",
     className: "text-3xl font-semibold tracking-tight",
@@ -391,13 +404,13 @@ function TypographySpec() {
 }
 
 // ---------------------------------------------------------------------------
-// Pond cards mockup（T3.1.1 改 indicator bar）
+// Pond cards mockup (reference)
 // ---------------------------------------------------------------------------
 function PondCardsMockup() {
   return (
     <Section
       title="Pond Cards Mockup"
-      subtitle="T3.3 Dashboard 將如此呈現：normal / warning / critical 三狀態。"
+      subtitle="reference：normal / warning / critical 三狀態。真實版見 src/components/ui/PondCard.tsx。"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <PondCardMockup
@@ -446,15 +459,12 @@ interface PondCardMockupProps {
   status: "normal" | "warning" | "critical";
   trend: string;
   alertText?: string;
-  /** 8 點 DO 趨勢資料；三狀態 PondCard 一律顯示 sparkline（設計規則）。 */
   sparklineData: number[];
 }
 
 function PondCardMockup(props: PondCardMockupProps) {
   return (
     <Card className="relative">
-      {/* T3.1.1-A 收斂：移除整張 Card 的 pulse；警示由 dot pulse + bar + 紅數字三層表達 */}
-      {/* T3.1.1 強化 3：左側 2px 垂直 indicator bar 取代右上 badge */}
       {props.status !== "normal" && (
         <div
           className={cn(
@@ -464,15 +474,11 @@ function PondCardMockup(props: PondCardMockupProps) {
           )}
         />
       )}
-
-      {/* Header — 標題乾淨，無右上 badge */}
       <div className="flex items-center gap-2 mb-1">
         <StatusDot level={props.status} pulse={props.status === "critical"} />
         <h3 className="font-semibold text-base">{props.name}</h3>
       </div>
       <div className="text-xs text-text-tertiary mb-4">{props.species}</div>
-
-      {/* DO 主數值 + 趨勢 + sparkline（critical only） */}
       <div className="mb-4">
         <div className="text-xs text-text-tertiary mb-1">DO (mg/L)</div>
         <div className="flex items-baseline gap-2">
@@ -501,8 +507,6 @@ function PondCardMockup(props: PondCardMockupProps) {
           <DropSparkline data={props.sparklineData} level={props.status} />
         </div>
       </div>
-
-      {/* pH / Temp metrics */}
       <div className="grid grid-cols-2 gap-3 text-xs mb-3">
         <div>
           <div className="text-text-tertiary mb-0.5">pH</div>
@@ -513,8 +517,6 @@ function PondCardMockup(props: PondCardMockupProps) {
           <div className="num text-text-primary">{props.temp.toFixed(1)}</div>
         </div>
       </div>
-
-      {/* T3.1.1 強化 3：警報類別字串移到底部 metadata */}
       {props.alertText && (
         <div className="pt-3 border-t border-border-subtle">
           <code
@@ -533,13 +535,13 @@ function PondCardMockup(props: PondCardMockupProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Sparkline Patterns（T3.1.1-A2：token 2nd usage point + design rule visualization）
+// Sparkline Patterns
 // ---------------------------------------------------------------------------
 function SparklinePatterns() {
   return (
     <Section
       title="Sparkline Patterns"
-      subtitle="DropSparkline 三狀態同步展示。stroke + glow 配對：每組各兩處使用點（PondCard 內 + 此 showcase），滿足 MODULE.md「Token 必有兩處使用」健康度規則。"
+      subtitle="DropSparkline 三狀態同步展示；token 必有兩處使用規則的可視化（PondCard + showcase）。"
     >
       <Card>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -592,195 +594,13 @@ function SparkPatternRow(props: SparkPatternRowProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Chart Preview（T3.1.1 強化 7：T3.4 MetricChart 視覺契約）
-//
-// T3.1.2 拆分：
-// - <ChartPreviewSvg>：純 SVG + optional legend，hero 與 spec 兩處共用
-// - <ChartPreview>：spec section 的 wrapper（保留作為 component reference）
-//
-// T3.4 Recharts 接軌：屆時把 <ChartPreviewSvg> 內部換 <MetricChart>，wrapper
-// 與 hero 用法零改動 —— 抽象層次正確 = 未來換實作零成本。
+// Chart Preview reference
 // ---------------------------------------------------------------------------
-
-interface ChartPreviewSvgProps {
-  /** 預設 600；hero 用 "100%" 撐滿 Card。 */
-  width?: number | "100%";
-  /** 預設 220（含 X label）。SVG viewBox 高度固定 220，width="100%" 時自動 scale。 */
-  height?: number;
-  /** 圖表下方圖例。spec=true，hero=false（card 標題已說明）。 */
-  showLegend?: boolean;
-  /** 紅色 critical zone band（DO < 4.0）。預設 true。 */
-  showCriticalZone?: boolean;
-}
-
-function ChartPreviewSvg({
-  width = 600,
-  height = 220,
-  showLegend = true,
-  showCriticalZone = true,
-}: ChartPreviewSvgProps) {
-  // 24 個資料點（每小時一筆 0:00-23:00），DO 從 7.6 mg/L 經午後高峰再下跌到 5.83
-  const data = [
-    7.6, 7.4, 7.2, 7.0, 6.9, 6.8, 6.9, 7.1, 7.4, 7.8, 8.1, 8.3, 8.4, 8.3, 8.0, 7.5, 6.9, 6.4, 6.0,
-    5.9, 5.8, 5.7, 5.78, 5.83,
-  ];
-  const xLeft = 40;
-  const xRight = 540;
-  const yTop = 16;
-  const yBottom = 176;
-  const yMax = 12;
-  const xStep = (xRight - xLeft) / (data.length - 1);
-  const yPx = (v: number) => yBottom - (v / yMax) * (yBottom - yTop);
-  const xPx = (i: number) => xLeft + i * xStep;
-  const path = data
-    .map((v, i) => `${i === 0 ? "M" : "L"}${xPx(i).toFixed(1)},${yPx(v).toFixed(1)}`)
-    .join(" ");
-  const lastX = xPx(data.length - 1);
-  const lastY = yPx(data[data.length - 1] ?? 0);
-  const criticalY = yPx(4);
-
-  const yGridValues = [0, 4, 8, 12];
-  const xTicks = [0, 6, 12, 18, 23] as const;
-  const dawnHighlightHour = 6;
-
-  return (
-    <>
-      <svg
-        width={width}
-        height={typeof width === "number" ? height : undefined}
-        viewBox="0 0 600 220"
-        role="img"
-        aria-label="DO 24h trend chart preview"
-        className="overflow-visible"
-        preserveAspectRatio="none"
-      >
-        {showCriticalZone && (
-          <rect
-            x={xLeft}
-            y={criticalY}
-            width={xRight - xLeft}
-            height={yBottom - criticalY}
-            fill="rgba(239, 68, 68, 0.06)"
-          />
-        )}
-        {yGridValues.map((v) => (
-          <g key={v}>
-            <line
-              x1={xLeft}
-              x2={xRight}
-              y1={yPx(v)}
-              y2={yPx(v)}
-              stroke="var(--chart-grid)"
-              strokeWidth="1"
-            />
-            <text
-              x={xLeft - 8}
-              y={yPx(v) + 4}
-              fontSize="11"
-              fill="var(--text-tertiary)"
-              textAnchor="end"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {v}
-            </text>
-          </g>
-        ))}
-        <text
-          x={xLeft - 8}
-          y={yTop - 4}
-          fontSize="10"
-          fill="var(--text-tertiary)"
-          textAnchor="end"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          mg/L
-        </text>
-        <path d={path} stroke="var(--chart-do)" strokeWidth="2" fill="none" />
-        <circle cx={lastX} cy={lastY} r="3.5" fill="var(--chart-do)" />
-        <line
-          x1={lastX}
-          x2={lastX + 12}
-          y1={lastY}
-          y2={lastY}
-          stroke="var(--chart-do)"
-          strokeWidth="1"
-        />
-        <text
-          x={lastX + 16}
-          y={lastY + 4}
-          fontSize="12"
-          fill="var(--chart-do)"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          DO 5.83
-        </text>
-        {xTicks.map((h, i) => {
-          const labelHour = i === xTicks.length - 1 ? 24 : h;
-          const isDawn = h === dawnHighlightHour;
-          const dataIndex = i === xTicks.length - 1 ? data.length - 1 : h;
-          return (
-            <g key={h}>
-              <line
-                x1={xPx(dataIndex)}
-                x2={xPx(dataIndex)}
-                y1={yBottom}
-                y2={yBottom + 4}
-                stroke="var(--chart-grid)"
-                strokeWidth="1"
-              />
-              <text
-                x={xPx(dataIndex)}
-                y={yBottom + 18}
-                fontSize="10"
-                fill={isDawn ? "var(--status-warning)" : "var(--text-tertiary)"}
-                textAnchor="middle"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                {labelHour.toString().padStart(2, "0")}
-              </text>
-            </g>
-          );
-        })}
-        <text
-          x={xRight + 8}
-          y={yBottom + 18}
-          fontSize="10"
-          fill="var(--text-tertiary)"
-          textAnchor="start"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          hour
-        </text>
-      </svg>
-      {showLegend && (
-        <div className="mt-3 flex items-center gap-4 text-[11px] num text-text-tertiary">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-0.5 bg-chart-do" />
-            DO (mg/L)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              className="inline-block w-3 h-3 rounded-sm"
-              style={{ backgroundColor: "rgba(239, 68, 68, 0.06)" }}
-            />
-            critical zone (DO &lt; 4.0)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-2 h-2 rounded-full bg-status-warning" />
-            dawn 02-06 (§1 痛點 #1 重點時段)
-          </span>
-          <span className="ml-auto">// TODO(T3.4): replace with Recharts impl</span>
-        </div>
-      )}
-    </>
-  );
-}
-
 function ChartPreview() {
   return (
     <Section
       title="Chart Preview"
-      subtitle="DO 24h trend (last 24 hours) — T3.4 MetricChart（Recharts）將還原此視覺：grid 4 線、critical zone 淺紅、青綠 DO 線、last point label、X 軸時間刻度（凌晨 02-06 為 §1 痛點重點時段）。"
+      subtitle="DO 24h trend reference — T3.4 MetricChart（Recharts）將還原此視覺。"
     >
       <Card>
         <ChartPreviewSvg width={600} showLegend showCriticalZone />
@@ -810,6 +630,26 @@ function ButtonShowcase() {
 }
 
 // ---------------------------------------------------------------------------
+function SkeletonShowcase() {
+  return (
+    <Section
+      title="Loading & Error States"
+      subtitle="LoadingCard 用 Tailwind animate-pulse（中性灰呼吸感，與 alert pulse 不同語意）；ErrorCard 顯示 user-friendly 訊息 + 重試。"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <LoadingCard rows={4} />
+        <ErrorCard
+          message="網路連線異常，請檢查後端服務或網路狀態"
+          onRetry={() => {
+            /* showcase: noop */
+          }}
+        />
+      </div>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 function DesignDecisions() {
   return (
     <Section title="Design Decisions">
@@ -827,6 +667,10 @@ function DesignDecisions() {
             <span className="text-text-secondary">// Why elevation bg?</span>{" "}
             用 bg 層次表達深度比 shadow 更乾淨，避免 dashboard 卡片浮起的新手感
           </div>
+          <div>
+            <span className="text-text-secondary">// Why URL is source of truth?</span>{" "}
+            分享連結 + 重整保留 + Back 按鈕語意正確；store 訂閱 URL 而非雙寫
+          </div>
         </div>
       </Card>
     </Section>
@@ -837,11 +681,13 @@ function DesignDecisions() {
 function Footer() {
   return (
     <footer className="mt-16 pt-8 border-t border-border-subtle text-text-tertiary text-xs num space-y-1">
-      <div>Tailwind: v3.4.x | React: 19.x | Vite: 8.x | Build: T3.1.2 dashboard hero + design system</div>
-      <div>// TODO(T3.3): 取代為 Dashboard route</div>
+      <div>Tailwind: v3.4.x | React: 19.x | Vite: 8.x | Build: T3.3 dashboard live data</div>
+      <div>
+        <Link to="/dashboard" className="text-accent-primary hover:underline">
+          → Real Dashboard
+        </Link>
+      </div>
       <div>// TODO(T3.4): Chart Preview 換成 Recharts MetricChart</div>
     </footer>
   );
 }
-
-export default App;

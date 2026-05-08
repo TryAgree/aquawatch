@@ -1,27 +1,35 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Sticky top navigation。永久存在於所有 Dashboard pages（T3.3+ 路由化後仍 mount 在 root）。
+ * Sticky top navigation。永久存在於所有 Dashboard pages。
  *
- * 結構：Logo · Pond tabs · Bell with badge
+ * T3.3 升級：tabs 接 `{ id, name }` 形態，點擊呼叫 `onSelectPond(id)` 由
+ * 呼叫端（Dashboard）控制 URL/store 同步。Bell badge 數字 > 9 顯示 "9+"。
  *
- * - 高度 64px（D1=B：標準 Linear 56-60 略寬鬆，給 logo+tabs+bell 三元素呼吸感）
- * - Active tab 用 underline only（D2=A：最 Linear，動效克制）
- * - Bell badge 寫死 (2)（D3=A：hero mockup 性質；T3.3 接 store 改動態）
- *
- * 無障礙：active tab 同時用視覺 + `aria-current="page"`。視覺給看得見的人，
- * ARIA 給輔助科技（MODULE.md「Dashboard Layout 規約 / 無障礙原則」）。
+ * 無障礙：active tab `aria-current="page"`；bell button 帶 aria-label
+ * "Notifications (N open)"。
  */
-interface HeaderProps {
-  /** 當前選中的池名（match `pondNames` 其中一個）。 */
-  activePondName: string;
-  /** 上方 tab 顯示順序。 */
-  pondNames: string[];
-  /** Bell badge 顯示數字；0 不顯示 badge（T3.3 接 store 後生效，T3.1.2 寫死 2）。 */
-  openAlertsCount: number;
+export interface HeaderTab {
+  id: number;
+  name: string;
 }
 
-export function Header({ activePondName, pondNames, openAlertsCount }: HeaderProps) {
+interface HeaderProps {
+  /** Tabs 顯示順序（id 用於 callback）。 */
+  ponds: HeaderTab[];
+  /** 當前 active pond id；無則所有 tab inactive。 */
+  activePondId: number | null;
+  /** Bell badge 數字；>9 顯示 "9+"，0 不顯示。 */
+  openAlertsCount: number;
+  /** Tab 點擊。 */
+  onSelectPond: (pondId: number) => void;
+}
+
+function formatBadge(count: number): string {
+  return count > 9 ? "9+" : String(count);
+}
+
+export function Header({ ponds, activePondId, openAlertsCount, onSelectPond }: HeaderProps) {
   return (
     <header
       className={cn(
@@ -33,7 +41,7 @@ export function Header({ activePondName, pondNames, openAlertsCount }: HeaderPro
       <div className="max-w-[1440px] mx-auto px-8 lg:px-12 h-16 flex items-center gap-8">
         {/* TODO(T3.5): replace 🌊 emoji with SVG logo */}
         <a
-          href="#"
+          href="/dashboard"
           className="flex items-center gap-2 text-text-primary font-semibold text-base shrink-0"
         >
           <span aria-hidden="true">🌊</span>
@@ -41,23 +49,25 @@ export function Header({ activePondName, pondNames, openAlertsCount }: HeaderPro
         </a>
 
         <nav className="flex items-center gap-1" aria-label="Pond selection">
-          {pondNames.map((name) => {
-            const isActive = name === activePondName;
+          {ponds.map((p) => {
+            const isActive = p.id === activePondId;
             return (
               <button
-                key={name}
+                key={p.id}
                 type="button"
                 aria-current={isActive ? "page" : undefined}
+                onClick={() => {
+                  onSelectPond(p.id);
+                }}
                 className={cn(
                   "h-16 px-4 text-sm transition-colors",
-                  // 注意 underline 用 border-b-2 + 等高 -2px 偏移，避免破版
                   "border-b-2",
                   isActive
                     ? "border-accent-primary text-text-primary"
                     : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
-                {name}
+                {p.name}
               </button>
             );
           })}
@@ -83,7 +93,7 @@ export function Header({ activePondName, pondNames, openAlertsCount }: HeaderPro
                   "rounded-full",
                 )}
               >
-                {openAlertsCount}
+                {formatBadge(openAlertsCount)}
               </span>
             )}
           </button>

@@ -14,13 +14,17 @@ import type {
 /**
  * GET /api/v1/ponds/{pond_id}/readings
  * CONTRACT: backend/app/api/readings.py:list_readings
+ *
+ * `signal` 支援 AbortController（T3.3 polling 切池時取消舊 request 用）。
  */
 export async function listReadings(
   pondId: number,
   params?: ListReadingsParams,
+  signal?: AbortSignal,
 ): Promise<ReadingRead[]> {
   const { data } = await apiClient.get<ReadingRead[]>(`/ponds/${String(pondId)}/readings`, {
     params,
+    signal,
   });
   return data;
 }

@@ -43,6 +43,20 @@ export default {
         sans: ['"Inter"', "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
       },
+      // T3.3 audit gate (ADR-0004)：spacing scale 走 var(--space-*) 讓既有 p-/gap-/m-/mt-
+      // 等 class 真實 read token，不再只是 SpacingScale showcase 中的 spec。
+      // 視覺零變化（4px base 與既有 Tailwind 預設一致），但 token 取得真實使用點。
+      // 只 extend 我們有定義的 1/2/3/4/6/8/12/16；其他 scale (5/7/9/10/14/...) 保留預設。
+      spacing: {
+        1: "var(--space-1)",
+        2: "var(--space-2)",
+        3: "var(--space-3)",
+        4: "var(--space-4)",
+        6: "var(--space-6)",
+        8: "var(--space-8)",
+        12: "var(--space-12)",
+        16: "var(--space-16)",
+      },
       borderRadius: {
         // Tailwind 預設 sm/md/lg/xl/full 名稱直接映射到 tokens（保留語意）
         sm: "var(--radius-sm)",
