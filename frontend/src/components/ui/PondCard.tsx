@@ -1,12 +1,16 @@
 /**
- * PondCard — Dashboard 真實版（T3.3）。
+ * PondCard — Dashboard 真實版（T3.3 → T3.4 啟用 Link 導航）。
  *
- * 純 dumb 元件：所有資料由 props 注入，不自己 fetch（D1=A：Dashboard 統一抓）。
+ * 純 dumb 元件：所有資料由 props 注入，不自己 fetch。
  * 視覺契約見 frontend/MODULE.md「Pond Card 設計規則」。
  *
- * 三狀態驅動來源：`latest?.status.level`（無 readings 時 fallback "normal"
- * 不顯示 indicator bar，DO 顯示 `--`）。
+ * T3.4 升級：整張 Card 包進 `<Link to="/pond/{id}">`：
+ * - hover bg-overlay 微亮
+ * - focus-visible ring（強化 #4：鍵盤導航顯示，滑鼠點擊不出現多餘 ring）
+ * - keyboard tab/Enter 由 Link 自帶
  */
+import { Link } from "react-router-dom";
+
 import { DropSparkline } from "@/components/ui/DropSparkline";
 import { Card } from "@/components/ui/Card";
 import { StatusDot } from "@/components/ui/StatusDot";
@@ -21,8 +25,6 @@ interface PondCardProps {
   openAlerts: AlertRead[];
   /** 該池 sparkline 8 點 do_mg_l；資料不足時為 null（顯示空 sparkline 槽位）。 */
   sparklineData: number[] | null;
-  /** T3.4 啟用：點擊 → PondDetail。T3.3 不接。 */
-  onSelect?: () => void;
 }
 
 /** AlertLevel 嚴重度排序：critical=2, warning=1, info=0 */
@@ -59,7 +61,7 @@ const TREND_LABEL: Record<"rising" | "falling" | "stable", string> = {
   stable: "→ stable",
 };
 
-export function PondCard({ pond, latest, openAlerts, sparklineData, onSelect }: PondCardProps) {
+export function PondCard({ pond, latest, openAlerts, sparklineData }: PondCardProps) {
   const status = latest?.status.level ?? "normal";
   const doMgL = latest?.metrics.do_mg_l ?? null;
   const ph = latest?.metrics.ph ?? null;
@@ -70,17 +72,19 @@ export function PondCard({ pond, latest, openAlerts, sparklineData, onSelect }: 
   const alertText =
     topAlert !== null ? `${topAlert.category} · ${formatDuration(topAlert.triggered_at)}` : null;
 
-  // T3.4 點擊進詳情頁；T3.3 onSelect 為 undefined 時 Card 不可點
-  const interactive = onSelect !== undefined;
-
   return (
-    <Card
+    <Link
+      to={`/pond/${String(pond.id)}`}
+      aria-label={`查看 ${pond.name} 詳情`}
       className={cn(
-        "relative",
-        interactive && "cursor-pointer hover:bg-bg-overlay transition-colors",
+        "block rounded-lg",
+        // 強化 #4：focus-visible 只在鍵盤導航時顯示，滑鼠點擊不出現多餘 ring
+        "focus:outline-none focus-visible:ring-2",
+        "focus-visible:ring-accent-primary focus-visible:ring-offset-2",
+        "focus-visible:ring-offset-bg-base",
       )}
-      onClick={onSelect}
     >
+      <Card className="relative cursor-pointer hover:bg-bg-overlay transition-colors">
       {status !== "normal" && (
         <div
           className={cn(
@@ -160,6 +164,7 @@ export function PondCard({ pond, latest, openAlerts, sparklineData, onSelect }: 
           </code>
         </div>
       )}
-    </Card>
+      </Card>
+    </Link>
   );
 }

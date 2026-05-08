@@ -212,6 +212,25 @@ Active page-level state（active pond / 篩選器 / 排序 等）以 **URL searc
 - **Tab visible / hidden 不處理**（YAGNI；T3.5 RWD 階段才加 `visibilitychange` 暫停）
 - **不引入** React Query / SWR（T3.2 D2=A 裁示）
 
+#### Metric → token mapping（T3.4 落地）
+
+`<MetricChart metric="...">` 三狀態配色由 token 直接驅動：
+
+| metric | stroke / 色彩 token | 單位 | Y 軸 domain |
+|--------|--------------------|------|-------------|
+| `do`   | `var(--chart-do)` | `mg/L` | `[0, 12]` + critical zone (DO < 4.0) |
+| `ph`   | `var(--chart-ph)` | （無） | `[0, 14]` |
+| `temp` | `var(--chart-temp)` | `°C` | `auto` |
+
+`?range=1h|24h|7d` 走 URL searchParams（與 active pond `?pond=N` 同 pattern：URL 是 source of truth）。
+
+#### 測試組織約定（T3.4 補強）
+
+- **元件 + page 測試**：與被測檔案同層 `*.test.tsx`，用 Vitest + Testing Library
+- **MemoryRouter 包裝**：含 `<Link>` / `useSearchParams` / `useParams` 的元件測試必須包 `<MemoryRouter>` 或 `<MemoryRouter><Routes>...</Routes></MemoryRouter>`
+- **Recharts mock**（src/test-setup.ts）：`ResponsiveContainer` 在 jsdom 量到 0×0 不渲染 children；mock 改為 `cloneElement` 注入固定 `width=600 height=300` props，讓 `<LineChart>` 等 Recharts primitive 在測試中正常輸出 SVG
+- **Store reset**：page-level test 在 `beforeEach` 重置 Zustand store state，避免跨 test 殘留
+
 #### Page 元件職責（T3.3 落地）
 
 Page 元件（`src/pages/*.tsx`）只組合 store + 元件，**不持業務邏輯**：

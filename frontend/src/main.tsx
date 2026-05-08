@@ -15,12 +15,14 @@ import "@/styles/globals.css";
 
 import { Dashboard } from "@/pages/Dashboard";
 import { DesignSystemShowcase } from "@/pages/DesignSystemShowcase";
+import { PondDetail } from "@/pages/PondDetail";
 
 // react-router v7：createBrowserRouter + RouterProvider 為主推 API。
 // 路由表 < 5 條 YAGNI，不抽單獨檔。
 const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/dashboard" replace /> },
   { path: "/dashboard", element: <Dashboard /> },
+  { path: "/pond/:id", element: <PondDetail /> },
   { path: "/showcase", element: <DesignSystemShowcase /> },
   { path: "*", element: <Navigate to="/dashboard" replace /> },
 ]);

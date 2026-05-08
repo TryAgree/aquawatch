@@ -61,9 +61,9 @@ T3.1.1-A2 review 揭示 design system 的 token 健康度規則（MODULE.md §1�
 | `--status-warning-glow` | `<DropSparkline>` warning end-point ring（B 池） | SparklinePatterns showcase row | ✅ |
 | `--status-critical` | `<StatusDot>` critical dot + indicator bar + critical 數字 + status-pulse keyframe + ChartPreview last-point | `<DropSparkline>` critical stroke | ✅ |
 | `--status-critical-glow` | `<DropSparkline>` critical end-point ring（C 池） | SparklinePatterns showcase row | ✅ |
-| `--chart-do` | ChartPreview line + last-point + legend | T3.4 Recharts 將擴展第三處 | ✅ |
-| `--chart-ph` | ColorSwatches | （T3.4 Recharts 將點亮） | ⚠️ 暫時單點 |
-| `--chart-temp` | ColorSwatches | （T3.4 Recharts 將點亮） | ⚠️ 暫時單點 |
+| `--chart-do` | ChartPreview line + last-point + legend | T3.4 Recharts MetricChart line+annotation | ✅ |
+| `--chart-ph` | ColorSwatches | T3.4 Recharts pH MetricChart (line + last-point label) | ✅ |
+| `--chart-temp` | ColorSwatches | T3.4 Recharts Temp MetricChart (line + last-point label) | ✅ |
 | `--chart-grid` | ChartPreview horizontal gridlines | ChartPreview X-axis ticks | ✅ |
 | `--radius-sm` | SpacingScale bar | ColorSwatches box / ChartPreview legend | ✅ |
 | `--radius-md` | swatch wrappers / Card | Button | ✅ |
@@ -72,7 +72,7 @@ T3.1.1-A2 review 揭示 design system 的 token 健康度規則（MODULE.md §1�
 | `--radius-full` | `<StatusDot>` | RadiusScale demo | ✅ |
 | `--space-1..16`（8 個） | tokens.css 定義 | T3.3 起 `tailwind.config.js` extend spacing 走 `var(--space-*)` → 全站 `p-/m-/gap-/space-y-` class 真實 read token | ✅ |
 
-**暫時單點計數**：T3.3 後 **2 組**（`--chart-ph` / `--chart-temp`，預計 T3.4 Recharts 點亮），未超過 5 上限。
+**暫時單點計數**：T3.4 後 **0 組**（`--chart-ph` / `--chart-temp` T3.4 Recharts MetricChart 點亮），audit 全綠收官。
 
 ---
 
@@ -86,6 +86,23 @@ T3.3 完工檢查依本 ADR §gate 重做 audit：
 | `--space-1..16` | ⚠️ tokens.css 定義 only | `tailwind.config.js` extend `spacing: { 1..16: var(--space-N) }` → 全站 `p-/m-/gap-/space-y-` class 直接讀 token，視覺零變化 | ✅ |
 
 剩餘暫時單點：`--chart-ph` / `--chart-temp`（T3.4 Recharts MetricChart 將點亮）。
+
+---
+
+## T3.4 audit refresh（2026-05-08，收官）
+
+T3.4 完工檢查：兩組 chart token 全部點亮。
+
+| Token | T3.3 baseline | T3.4 升級實作 | 結果 |
+|-------|--------------|---------------|------|
+| `--chart-ph` | ⚠️ ColorSwatches showcase only | Recharts pH MetricChart：`stroke="var(--chart-ph)"` line + last-point label `style.color` | ✅ |
+| `--chart-temp` | ⚠️ ColorSwatches showcase only | Recharts Temp MetricChart：`stroke="var(--chart-temp)"` line + last-point label `style.color` | ✅ |
+
+**暫時單點計數**：2 → **0**。本 ADR baseline 完整對齊，audit 表全綠。
+
+**未來 audit gates**：
+- 任何後續 task 新增 token 時，依「暫時單點處理流程」（MODULE.md §1）記錄 + 計數
+- 上限維持 5 組；超過必須回收或升級
 
 ---
 

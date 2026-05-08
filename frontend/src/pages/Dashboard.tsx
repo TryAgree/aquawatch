@@ -14,7 +14,7 @@ import { useApiError } from "@/hooks/useApiError";
 import { useDashboardPolling } from "@/hooks/useDashboardPolling";
 import { useAlertsStore } from "@/stores/alertsStore";
 import { usePondsStore } from "@/stores/pondsStore";
-import type { AlertRead, LatestResponse } from "@/types/api";
+import type { AlertRead, LatestResponse, ReadingRead } from "@/types/api";
 
 /**
  * Dashboard 真實版（T3.3）。
@@ -46,8 +46,10 @@ export function Dashboard() {
 
   const [latestByPond, setLatestByPond] = useState<Record<number, LatestResponse | null>>({});
   const [sparkByPond, setSparkByPond] = useState<Record<number, number[] | null>>({});
+  const [activeReadings, setActiveReadings] = useState<ReadingRead[] | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [perPondError, setPerPondError] = useState<ApiError | null>(null);
+  const [chartError, setChartError] = useState<ApiError | null>(null);
   const { message: pondsErrorMessage } = useApiError(pondsError);
   const { message: perPondErrorMessage } = useApiError(perPondError);
 
@@ -120,6 +122,32 @@ export function Dashboard() {
       controller.abort();
     };
   }, [ponds, refreshTick]);
+
+  // ---------- active pond 24h 完整 readings（給 MetricChart）----------
+  useEffect(() => {
+    if (activePondId === null) return;
+    const controller = new AbortController();
+    listReadings(activePondId, { range: "24h" }, controller.signal)
+      .then((readings) => {
+        setActiveReadings(readings);
+        setChartError(null);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const apiErr =
+          err instanceof ApiError ? err : new ApiError("unknown_error", String(err), 0);
+        setChartError(apiErr);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [activePondId, refreshTick]);
+
+  const chartData = useMemo(
+    () => (activeReadings ?? []).map((r) => ({ measured_at: r.measured_at, value: r.do_mg_l })),
+    [activeReadings],
+  );
+  const { message: chartErrorMessage } = useApiError(chartError);
 
   // ---------- Polling（強化 #2 AbortController） ----------
   const onRefresh = useCallback(
@@ -203,7 +231,12 @@ export function Dashboard() {
             DO 24h trend
             {activePondId !== null && ` — ${ponds.find((p) => p.id === activePondId)?.name ?? ""}`}
           </h3>
-          <MetricChart pondId={activePondId} range="24h" refreshKey={refreshTick} />
+          <MetricChart
+            data={chartData}
+            metric="do"
+            isLoading={activePondId !== null && activeReadings === null && chartError === null}
+            error={chartError !== null ? (chartErrorMessage ?? "讀取資料失敗") : null}
+          />
         </Card>
 
         <div className="text-right text-xs text-text-tertiary num pt-4">
