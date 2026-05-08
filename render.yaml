@@ -1,0 +1,34 @@
+# Render Blueprint (T6.4)
+# 用法：Render Dashboard → New → Blueprint → 連 GitHub repo → 自動讀此檔
+# 部署完後須在 Dashboard 手動填 CORS_ALLOW_ORIGINS（指向已部署的 Vercel URL）
+#
+# 注意：Render free tier 無 persistent disk，cold start 後 SQLite 重置
+# → 由 app/main.py lifespan auto-seed 重建 demo data（D3=A + D4=A）
+
+services:
+  - type: web
+    name: aquawatch-backend
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: |
+      cd backend &&
+      pip install -r requirements.prod.txt &&
+      pip install ../simulator
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: LOG_LEVEL
+        value: INFO
+      - key: PYTHONIOENCODING
+        value: utf-8
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:///./aquawatch.db
+      - key: CORS_ALLOW_ORIGINS
+        # PLACEHOLDER：部署 frontend 後回 Render Dashboard 改成 Vercel domain
+        # 例：https://aquawatch-frontend.vercel.app
+        sync: false
