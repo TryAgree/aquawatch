@@ -34,3 +34,29 @@
 4. 截全頁（Cmd/Ctrl + Shift + P → "Capture full size screenshot"）
 5. 存為對應檔名取代本目錄的 placeholder
 6. 確認主 README 章節「Screenshots」連結正確
+
+---
+
+## 正式截圖（T6.4 部署後）
+
+部署到 Render + Vercel 完成後，建議在 production URL 上拍一輪 PNG 取代 SVG。
+這樣截圖反映真實線上樣貌（含 cold start 喚醒後的 demo seed）。
+
+### 步驟
+
+1. 等 Step 1 + Step 2 + Step 3（README §Deployment）三步驗證通過
+2. 喚醒 Render service（先打一次 `/api/v1/health` 確保非 sleep 狀態）
+3. 打開 production URL（**不是 localhost**）：
+   - `https://<your>.vercel.app/dashboard`
+   - `https://<your>.vercel.app/pond/1?range=24h`
+   - `https://<your>.vercel.app/alerts?status=open`
+   - `https://<your>.vercel.app/showcase`
+4. Chrome DevTools 切 1440×900 viewport（responsive mode）
+5. 各頁面拍全頁 PNG（Cmd/Ctrl + Shift + P → "Capture full size screenshot"）
+6. 命名嚴格對齊上方表格：`01-dashboard.png` 等
+7. 取代 `frontend/screenshots/0X-*.svg`（同名 .svg 可保留作 fallback 或刪除）
+8. **主 README 內圖片副檔名**從 `.svg` 改 `.png`：
+   ```bash
+   sed -i 's|frontend/screenshots/0\([1-4]\)-\(.*\).svg|frontend/screenshots/0\1-\2.png|g' README.md
+   ```
+9. commit：`docs: add real screenshots replacing svg placeholders`
