@@ -132,9 +132,63 @@ PondCard 是 Dashboard 主視覺元件，三狀態（normal/warning/critical）�
 
 ### 5. Async Query / API 慣例
 
-- **HTTP 一律走 `src/api/client.ts`**（T3.2 建立的 axios instance）。**禁止**直接 `fetch()` 或在元件內手寫 URL。
-- **資料 fetching 走 Zustand store + custom hooks**（T3.2 起）。元件不直接 await API。
-- **錯誤處理**：API 失敗時走 envelope 格式（`{ error: { code, message } }`），與 backend T2.1 envelope handler 對齊。
+詳見下方 §6 資料層架構章節。要點：
+- **HTTP 一律走 `src/api/client.ts`** axios instance。**禁止**直接 `fetch()` 或在元件內手寫 URL。
+- **資料 fetching 走 Zustand store**。元件不直接 await API。
+- **錯誤處理**：response interceptor 自動 unwrap envelope → throw `ApiError`（type-safe）。
+
+### 6. 資料層架構（T3.2 落地）
+
+```
+                         ┌───────────────────────┐
+                         │      Component        │
+                         │   (read-only state)   │
+                         └─────────┬─────────────┘
+                                   │ useStore(...)
+                         ┌─────────▼─────────────┐
+                         │   Zustand Store       │  ← state + actions
+                         │  (ponds/alerts/ui)    │
+                         └─────────┬─────────────┘
+                                   │ loadPonds() / refresh / resolveAlert
+                         ┌─────────▼─────────────┐
+                         │   src/api/*.ts        │  ← endpoint 函式
+                         │ (ponds/readings/...)  │
+                         └─────────┬─────────────┘
+                                   │ apiClient.{get,post,patch}
+                         ┌─────────▼─────────────┐
+                         │  src/api/client.ts    │  ← axios + interceptors
+                         │  (envelope unwrap)    │
+                         └─────────┬─────────────┘
+                                   │ HTTP
+                              backend (FastAPI)
+```
+
+#### 分層職責
+
+| 層 | 職責 | 不做 |
+|----|------|------|
+| Component | 讀 store 渲染 UI；觸發 store action | 不直接 fetch / 不直接接 axios |
+| Store (Zustand) | 狀態快取 + actions（load/refresh/CRUD） | 不直接組 URL / 不解析 envelope |
+| `src/api/*.ts` | 純函式封裝 endpoint，型別嚴格對應 | 不持狀態 / 不轉 case / 不存 cache |
+| `src/api/client.ts` | axios instance、env baseURL、envelope unwrap、ApiError throw | 不混業務邏輯 |
+
+#### 鐵律
+
+1. **元件絕不直接 fetch**：所有 HTTP 走 `src/api/*.ts` → store。違反者 PR reject。
+2. **欄位名保留 backend snake_case**（[ADR-0005](../docs/decisions/0005-frontend-snake-case-from-backend.md)）：不做 case 轉換。
+3. **每支 API 函式上方標 `CONTRACT: backend/...:func_name`**：後端改路徑時 grep `CONTRACT:` 找前端對應位置。
+4. **錯誤統一走 `ApiError`**：interceptor 把 envelope `{error:{code,message}}` 轉成 type-safe instance；元件層用 `instanceof ApiError` 判斷。
+5. **`apiClient` baseURL 走 `import.meta.env.VITE_API_BASE_URL`**：fallback `http://localhost:8000/api/v1`（防 .env 丟失）。
+6. **不做 client-side caching**（T3.2 D4=A 裁示）：YAGNI；T3.5 之後若需要再評估 React Query / SWR。
+
+#### Store action 命名（T3.2 D3=B 裁示）
+
+| 動詞 | 語意 |
+|------|------|
+| `loadX` | 若 state 為空才 fetch；已有資料 noop（首屏避免重抓） |
+| `refreshX` | 強制 fetch（manual refresh / mutation 後同步） |
+| domain-specific | `selectPond(id)` / `resolveAlertById(id)` 等業務動作 |
+| `clearError` | 重置 error state |
 
 ---
 
