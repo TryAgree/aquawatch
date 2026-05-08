@@ -1,8 +1,8 @@
 """User Pydantic schemas。參見 ARCHITECTURE.md §5.2 users、§6。"""
 
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas._common import ReadDatetime
 
 
 class UserBase(BaseModel):
@@ -22,6 +22,6 @@ class UserRead(UserBase):
     """讀取回應。"""
 
     id: int
-    created_at: datetime
+    created_at: ReadDatetime
 
     model_config = ConfigDict(from_attributes=True)

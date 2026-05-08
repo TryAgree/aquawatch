@@ -1,10 +1,11 @@
 """Pond Pydantic schemas。參見 ARCHITECTURE.md §5.2 ponds、§6。"""
 
-from datetime import date, datetime
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.pond import PondStatus, Species
+from app.schemas._common import ReadDatetime
 
 
 class PondBase(BaseModel):
@@ -51,6 +52,6 @@ class PondRead(PondBase):
 
     id: int
     user_id: int
-    created_at: datetime
+    created_at: ReadDatetime
 
     model_config = ConfigDict(from_attributes=True)

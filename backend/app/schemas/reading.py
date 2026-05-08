@@ -1,48 +1,25 @@
 """Reading Pydantic schemas。參見 ARCHITECTURE.md §5.2 readings、§6。
 
-# datetime 處理（input vs output 不對稱）
-input（POST body）：嚴格拒絕 naive datetime（時序資料隱形殺手防線）
-output（GET response）：DB 回 naive datetime 時補 UTC tzinfo，因為我們的
-所有寫入路徑都已驗 tz-aware（input validator + simulator/profiles），
-DB 內 100% 是 UTC，只是 SQLite 的 DateTime(timezone=True) 在 SELECT
-時不附 tzinfo（PostgreSQL 會附）。讀回來補上不破壞語意。
+datetime 處理見 app.schemas._common（T2.6.1 升級為跨 schema 共用）。
+本檔 re-export AwareDatetime / ReadDatetime 維持既有 import 路徑可用。
 """
 
-from datetime import UTC, datetime
-from typing import Annotated
-
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.reading import ReadingSource
+from app.schemas._common import AwareDatetime, ReadDatetime
 
-
-def _must_be_aware(v: datetime) -> datetime:
-    """守備 tz-aware：時序資料系統的隱形殺手防線。
-
-    naive datetime（無 tzinfo）寫進 DateTime(timezone=True) 欄位時，
-    SQLite 寬鬆但 PostgreSQL 嚴格；本地時區會被當作 UTC 解讀，導致
-    跨時區部署後資料時間錯位。在 schema 層強制拒絕。
-    """
-    if v.tzinfo is None:
-        raise ValueError("measured_at must be timezone-aware (e.g. include +00:00 or Z)")
-    return v
-
-
-def _assume_utc_if_naive(v: datetime) -> datetime:
-    """DB 回讀時若無 tzinfo，補 UTC（SQLite 行為相容）。
-
-    我們的所有寫入路徑都已驗 tz-aware（input validator + simulator），
-    DB 內 100% 是 UTC，只是 SQLite SELECT 時不附 tzinfo。補上不破壞語意。
-    """
-    if v.tzinfo is None:
-        return v.replace(tzinfo=UTC)
-    return v
-
-
-# Input：嚴格拒絕 naive
-AwareDatetime = Annotated[datetime, AfterValidator(_must_be_aware)]
-# Output：寬鬆，補 UTC
-ReadDatetime = Annotated[datetime, BeforeValidator(_assume_utc_if_naive)]
+# T2.6.1 升級：validator 集中於 _common.py。
+# 此處 re-export 保持既有 `from app.schemas.reading import ReadDatetime`
+# 等 import 不破。新代碼建議直接 `from app.schemas._common import ...`。
+__all__ = [
+    "AwareDatetime",
+    "ReadDatetime",
+    "ReadingBase",
+    "ReadingBatchCreate",
+    "ReadingCreate",
+    "ReadingRead",
+]
 
 
 class ReadingBase(BaseModel):

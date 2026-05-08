@@ -11,6 +11,28 @@ Version numbering uses **hybrid task-id**: `0.<phase>.<task>` (e.g. `0.1.3` = Ph
 
 ---
 
+## [0.2.6.1] — 2026-05-08 — T2.6.1 Backend datetime tz-suffix consistency hot-fix
+
+### Fixed
+- **Backend datetime fields now consistently include timezone suffix** (`+00:00` / `Z`)
+  - 之前 `PondRead.created_at` / `AlertRead.triggered_at,resolved_at` / `UserRead.created_at` 沒套 `ReadDatetime` validator，DB 回讀 SQLite 不附 tzinfo，導致前端拿到的 ISO string 時區行為與 `reading.measured_at` 不一致
+  - 觸發背景：T3.2 Live curl 驗證時 frontend agent 抓到 contract drift
+
+### Changed (`[ARCH]`)
+- 新增 `app/schemas/_common.py`：把 `AwareDatetime` / `ReadDatetime` 從 `reading.py` 升級為跨 schema 共用
+- `app/schemas/{pond,alert,user,latest,reading}.py` 統一改 import from `_common`
+- `reading.py` re-export `AwareDatetime` / `ReadDatetime` 維持 backward compat（既有 import 路徑不破）
+
+### Tests
+- `tests/api/test_datetime_consistency.py`：6 個 contract 測試守備所有 GET endpoint 的 datetime 欄位都有 tz 後綴（regex `[+-]\d{2}:\d{2}|Z$`）
+  - pond.created_at（list + detail）
+  - alert.triggered_at（open list）+ resolved_at（resolved list）
+  - latest.measured_at（reading 種子後）
+  - reading.measured_at（回歸守備）
+- 後端測試 152 → 158 passed（+6），coverage 98.8%（觸及檔案皆 100%）
+
+---
+
 ## [0.3.1] — 2026-05-07 — T3.1 Frontend init with design tokens
 
 ### Added

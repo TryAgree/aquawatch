@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.reading import ReadDatetime
+from app.schemas._common import ReadDatetime
 
 
 class LatestMetrics(BaseModel):

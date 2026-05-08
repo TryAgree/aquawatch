@@ -4,7 +4,9 @@
  * 設計決策（ADR-0005）：
  * - 欄位名保留 backend 的 snake_case，前端不做 case 轉換
  * - 每組 type 上方標 // CONTRACT(...) 指向後端對應檔；改 schema 時 grep 找前端
- * - datetime 以 ISO 8601 string 對應（含時區，UTC）；元件層需 Date 物件再 `new Date()`
+ * - datetime 以 ISO 8601 string 對應；後端 ReadDatetime validator 保證
+ *   一律含時區後綴（`+00:00` 或 `Z`）—— T2.6.1 統一守備（backend
+ *   tests/api/test_datetime_consistency.py），元件層需 Date 物件再 `new Date()`
  *
  * 後端 envelope 錯誤格式（main.py::_envelope）：
  *   { error: { code: string, message: string, details?: unknown } }
@@ -51,7 +53,7 @@ export interface PondUpdate {
 export interface PondRead extends PondBase {
   id: number;
   user_id: number;
-  /** ISO 8601 datetime（UTC，含時區）。 */
+  /** ISO 8601 datetime with timezone (`+00:00` / `Z`)；T2.6.1 後端 ReadDatetime 保證。 */
   created_at: string;
 }
 
@@ -84,7 +86,7 @@ export interface ReadingBatchCreate {
 export interface ReadingRead extends ReadingBase {
   id: number;
   pond_id: number;
-  /** ISO 8601 datetime（UTC，含時區）。 */
+  /** ISO 8601 datetime with timezone (`+00:00` / `Z`)；後端 ReadDatetime 保證。 */
   measured_at: string;
 }
 
@@ -118,9 +120,9 @@ export interface AlertBase {
 export interface AlertRead extends AlertBase {
   id: number;
   pond_id: number;
-  /** ISO 8601 datetime。 */
+  /** ISO 8601 datetime with timezone (`+00:00` / `Z`)；T2.6.1 後端 ReadDatetime 保證。 */
   triggered_at: string;
-  /** ISO 8601 datetime；null 表示尚未 resolved。 */
+  /** ISO 8601 datetime with timezone；null 表示尚未 resolved。 */
   resolved_at: string | null;
 }
 
@@ -143,7 +145,7 @@ export interface LatestStatusBlock {
 
 export interface LatestResponse {
   pond_id: number;
-  /** ISO 8601 datetime；無讀數時為 null。 */
+  /** ISO 8601 datetime with timezone；無讀數時為 null。 */
   measured_at: string | null;
   metrics: LatestMetrics;
   status: LatestStatusBlock;
