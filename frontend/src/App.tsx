@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 
+import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DropSparkline } from "@/components/ui/DropSparkline";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { cn } from "@/lib/cn";
+
+const POND_NAMES = ["A 池", "B 池", "C 池"];
+const HERO_OPEN_ALERTS = 2;
 
 // PondCard sparkline 種子資料（3 狀態各一組 8 點）。T3.2 起改從 readings API 讀。
 const SPARK_NORMAL = [5.5, 5.6, 5.7, 5.6, 5.8, 5.7, 5.85, 5.83];
@@ -24,8 +28,16 @@ const SPARK_CRITICAL = [5.4, 5.0, 4.6, 4.0, 3.5, 3.1, 2.9, 2.74];
 function App() {
   return (
     <div className="min-h-screen">
+      <Header
+        activePondName="A 池"
+        pondNames={POND_NAMES}
+        openAlertsCount={HERO_OPEN_ALERTS}
+      />
+      {/* Hero：第一眼是「產品」，spec 區塊在下方 reference 用 */}
+      <DashboardHero />
+      <SpecDivider />
       <div className="max-w-[1440px] mx-auto px-8 lg:px-12 py-12 lg:py-16">
-        <Header />
+        <SpecHeader />
         <ColorSwatches />
         <SpacingScale />
         <RadiusScale />
@@ -35,6 +47,7 @@ function App() {
         <SparklinePatterns />
         <ChartPreview />
         <ButtonShowcase />
+        <DesignDecisions />
         <Footer />
       </div>
     </div>
@@ -61,14 +74,74 @@ function Section({
   );
 }
 
-function Header() {
+function SpecHeader() {
   return (
     <header className="mb-16">
       <h1 className="text-3xl font-semibold tracking-tight mb-2">AquaWatch — Design System</h1>
       <p className="text-text-secondary text-sm">
-        T3.1.1 refined. Verify visual direction (Linear × 海洋監控) before T3.2 開工。
+        T3.1.2. Verify visual direction (Linear × 海洋監控) before T3.2 開工。
       </p>
     </header>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard Hero（T3.1.2：第一眼是產品，不是 token 目錄）
+// ---------------------------------------------------------------------------
+function DashboardHero() {
+  return (
+    <div className="max-w-[1440px] mx-auto px-8 lg:px-12 py-8 space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <PondCardMockup
+          name="A 池"
+          species="白蝦 · 60 天"
+          doMgL={5.83}
+          ph={8.04}
+          temp={28.2}
+          status="normal"
+          trend="↑ rising"
+          sparklineData={SPARK_NORMAL}
+        />
+        <PondCardMockup
+          name="B 池"
+          species="吳郭魚 · 30 天"
+          doMgL={3.91}
+          ph={7.82}
+          temp={28.6}
+          status="warning"
+          trend="↓ falling"
+          alertText="do_warning · 持續 12 分鐘"
+          sparklineData={SPARK_WARNING}
+        />
+        <PondCardMockup
+          name="C 池"
+          species="金目鱸 · 5 天"
+          doMgL={2.74}
+          ph={7.95}
+          temp={27.9}
+          status="critical"
+          trend="↓ falling"
+          alertText="do_critical"
+          sparklineData={SPARK_CRITICAL}
+        />
+      </div>
+      <Card>
+        <h3 className="text-sm font-mono text-text-secondary mb-4">DO 24h trend — A 池</h3>
+        <ChartPreviewSvg width="100%" showLegend={false} showCriticalZone />
+      </Card>
+    </div>
+  );
+}
+
+function SpecDivider() {
+  return (
+    <div className="max-w-[1440px] mx-auto px-8 lg:px-12 mt-8">
+      <div className="border-t border-border-subtle pt-6 text-center">
+        <h2 className="text-xs uppercase tracking-wider text-text-tertiary num">
+          ↓ Design System Reference ↓
+        </h2>
+      </div>
+    </div>
   );
 }
 
@@ -520,13 +593,33 @@ function SparkPatternRow(props: SparkPatternRowProps) {
 
 // ---------------------------------------------------------------------------
 // Chart Preview（T3.1.1 強化 7：T3.4 MetricChart 視覺契約）
+//
+// T3.1.2 拆分：
+// - <ChartPreviewSvg>：純 SVG + optional legend，hero 與 spec 兩處共用
+// - <ChartPreview>：spec section 的 wrapper（保留作為 component reference）
+//
+// T3.4 Recharts 接軌：屆時把 <ChartPreviewSvg> 內部換 <MetricChart>，wrapper
+// 與 hero 用法零改動 —— 抽象層次正確 = 未來換實作零成本。
 // ---------------------------------------------------------------------------
-function ChartPreview() {
+
+interface ChartPreviewSvgProps {
+  /** 預設 600；hero 用 "100%" 撐滿 Card。 */
+  width?: number | "100%";
+  /** 預設 220（含 X label）。SVG viewBox 高度固定 220，width="100%" 時自動 scale。 */
+  height?: number;
+  /** 圖表下方圖例。spec=true，hero=false（card 標題已說明）。 */
+  showLegend?: boolean;
+  /** 紅色 critical zone band（DO < 4.0）。預設 true。 */
+  showCriticalZone?: boolean;
+}
+
+function ChartPreviewSvg({
+  width = 600,
+  height = 220,
+  showLegend = true,
+  showCriticalZone = true,
+}: ChartPreviewSvgProps) {
   // 24 個資料點（每小時一筆 0:00-23:00），DO 從 7.6 mg/L 經午後高峰再下跌到 5.83
-  // viewBox: 0,0,600,220（多 20px 容納 X 軸時間刻度）
-  // padding：左 40（Y label）右 60（last point label）上 16 下 44（X label + tick gap）
-  // Y 軸範圍 0-12 mg/L，4 條 grid lines（0/4/8/12）
-  // X 軸 5 個刻度：00 / 06 / 12 / 18 / 24（凌晨 02-06 區段顏色微突出，§1 痛點 #1 重點時段）
   const data = [
     7.6, 7.4, 7.2, 7.0, 6.9, 6.8, 6.9, 7.1, 7.4, 7.8, 8.1, 8.3, 8.4, 8.3, 8.0, 7.5, 6.9, 6.4, 6.0,
     5.9, 5.8, 5.7, 5.78, 5.83,
@@ -534,7 +627,7 @@ function ChartPreview() {
   const xLeft = 40;
   const xRight = 540;
   const yTop = 16;
-  const yBottom = 176; // 圖表底部（X 軸刻度在底下）
+  const yBottom = 176;
   const yMax = 12;
   const xStep = (xRight - xLeft) / (data.length - 1);
   const yPx = (v: number) => yBottom - (v / yMax) * (yBottom - yTop);
@@ -544,30 +637,24 @@ function ChartPreview() {
     .join(" ");
   const lastX = xPx(data.length - 1);
   const lastY = yPx(data[data.length - 1] ?? 0);
-  // critical zone band：DO < 4.0
   const criticalY = yPx(4);
 
   const yGridValues = [0, 4, 8, 12];
-  // X 軸刻度：每 6 小時，hour 索引 0/6/12/18/23（最後是 23 不是 24，data 是 24 點）
   const xTicks = [0, 6, 12, 18, 23] as const;
-  // 凌晨 02-06 是養殖場最危險時段（架構書 §1 痛點 #1：凌晨缺氧暴斃）
-  // 在 X 軸刻度上微突出 06 那筆（顏色用 status-warning，提示「這時段最危險」）
   const dawnHighlightHour = 6;
 
   return (
-    <Section
-      title="Chart Preview"
-      subtitle="DO 24h trend (last 24 hours) — T3.4 MetricChart（Recharts）將還原此視覺：grid 4 線、critical zone 淺紅、青綠 DO 線、last point label、X 軸時間刻度（凌晨 02-06 為 §1 痛點重點時段）。"
-    >
-      <Card>
-        <svg
-          width="100%"
-          viewBox="0 0 600 220"
-          role="img"
-          aria-label="DO 24h trend chart preview"
-          className="overflow-visible"
-        >
-          {/* Critical zone band：DO < 4.0 */}
+    <>
+      <svg
+        width={width}
+        height={typeof width === "number" ? height : undefined}
+        viewBox="0 0 600 220"
+        role="img"
+        aria-label="DO 24h trend chart preview"
+        className="overflow-visible"
+        preserveAspectRatio="none"
+      >
+        {showCriticalZone && (
           <rect
             x={xLeft}
             y={criticalY}
@@ -575,100 +662,97 @@ function ChartPreview() {
             height={yBottom - criticalY}
             fill="rgba(239, 68, 68, 0.06)"
           />
-          {/* Horizontal grid lines */}
-          {yGridValues.map((v) => (
-            <g key={v}>
+        )}
+        {yGridValues.map((v) => (
+          <g key={v}>
+            <line
+              x1={xLeft}
+              x2={xRight}
+              y1={yPx(v)}
+              y2={yPx(v)}
+              stroke="var(--chart-grid)"
+              strokeWidth="1"
+            />
+            <text
+              x={xLeft - 8}
+              y={yPx(v) + 4}
+              fontSize="11"
+              fill="var(--text-tertiary)"
+              textAnchor="end"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {v}
+            </text>
+          </g>
+        ))}
+        <text
+          x={xLeft - 8}
+          y={yTop - 4}
+          fontSize="10"
+          fill="var(--text-tertiary)"
+          textAnchor="end"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          mg/L
+        </text>
+        <path d={path} stroke="var(--chart-do)" strokeWidth="2" fill="none" />
+        <circle cx={lastX} cy={lastY} r="3.5" fill="var(--chart-do)" />
+        <line
+          x1={lastX}
+          x2={lastX + 12}
+          y1={lastY}
+          y2={lastY}
+          stroke="var(--chart-do)"
+          strokeWidth="1"
+        />
+        <text
+          x={lastX + 16}
+          y={lastY + 4}
+          fontSize="12"
+          fill="var(--chart-do)"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          DO 5.83
+        </text>
+        {xTicks.map((h, i) => {
+          const labelHour = i === xTicks.length - 1 ? 24 : h;
+          const isDawn = h === dawnHighlightHour;
+          const dataIndex = i === xTicks.length - 1 ? data.length - 1 : h;
+          return (
+            <g key={h}>
               <line
-                x1={xLeft}
-                x2={xRight}
-                y1={yPx(v)}
-                y2={yPx(v)}
+                x1={xPx(dataIndex)}
+                x2={xPx(dataIndex)}
+                y1={yBottom}
+                y2={yBottom + 4}
                 stroke="var(--chart-grid)"
                 strokeWidth="1"
               />
               <text
-                x={xLeft - 8}
-                y={yPx(v) + 4}
-                fontSize="11"
-                fill="var(--text-tertiary)"
-                textAnchor="end"
+                x={xPx(dataIndex)}
+                y={yBottom + 18}
+                fontSize="10"
+                fill={isDawn ? "var(--status-warning)" : "var(--text-tertiary)"}
+                textAnchor="middle"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {v}
+                {labelHour.toString().padStart(2, "0")}
               </text>
             </g>
-          ))}
-          {/* Y axis label */}
-          <text
-            x={xLeft - 8}
-            y={yTop - 4}
-            fontSize="10"
-            fill="var(--text-tertiary)"
-            textAnchor="end"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            mg/L
-          </text>
-          {/* Data line */}
-          <path d={path} stroke="var(--chart-do)" strokeWidth="2" fill="none" />
-          {/* Last point */}
-          <circle cx={lastX} cy={lastY} r="3.5" fill="var(--chart-do)" />
-          <line
-            x1={lastX}
-            x2={lastX + 12}
-            y1={lastY}
-            y2={lastY}
-            stroke="var(--chart-do)"
-            strokeWidth="1"
-          />
-          <text
-            x={lastX + 16}
-            y={lastY + 4}
-            fontSize="12"
-            fill="var(--chart-do)"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            DO 5.83
-          </text>
-          {/* X 軸時間刻度：每 6 小時 + 凌晨 02-06 警示色（架構書 §1 痛點 #1 重點時段） */}
-          {xTicks.map((h, i) => {
-            const labelHour = i === xTicks.length - 1 ? 24 : h;
-            const isDawn = h === dawnHighlightHour;
-            const dataIndex = i === xTicks.length - 1 ? data.length - 1 : h;
-            return (
-              <g key={h}>
-                <line
-                  x1={xPx(dataIndex)}
-                  x2={xPx(dataIndex)}
-                  y1={yBottom}
-                  y2={yBottom + 4}
-                  stroke="var(--chart-grid)"
-                  strokeWidth="1"
-                />
-                <text
-                  x={xPx(dataIndex)}
-                  y={yBottom + 18}
-                  fontSize="10"
-                  fill={isDawn ? "var(--status-warning)" : "var(--text-tertiary)"}
-                  textAnchor="middle"
-                  fontFamily="JetBrains Mono, monospace"
-                >
-                  {labelHour.toString().padStart(2, "0")}
-                </text>
-              </g>
-            );
-          })}
-          <text
-            x={xRight + 8}
-            y={yBottom + 18}
-            fontSize="10"
-            fill="var(--text-tertiary)"
-            textAnchor="start"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            hour
-          </text>
-        </svg>
+          );
+        })}
+        <text
+          x={xRight + 8}
+          y={yBottom + 18}
+          fontSize="10"
+          fill="var(--text-tertiary)"
+          textAnchor="start"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          hour
+        </text>
+      </svg>
+      {showLegend && (
         <div className="mt-3 flex items-center gap-4 text-[11px] num text-text-tertiary">
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-3 h-0.5 bg-chart-do" />
@@ -687,6 +771,19 @@ function ChartPreview() {
           </span>
           <span className="ml-auto">// TODO(T3.4): replace with Recharts impl</span>
         </div>
+      )}
+    </>
+  );
+}
+
+function ChartPreview() {
+  return (
+    <Section
+      title="Chart Preview"
+      subtitle="DO 24h trend (last 24 hours) — T3.4 MetricChart（Recharts）將還原此視覺：grid 4 線、critical zone 淺紅、青綠 DO 線、last point label、X 軸時間刻度（凌晨 02-06 為 §1 痛點重點時段）。"
+    >
+      <Card>
+        <ChartPreviewSvg width={600} showLegend showCriticalZone />
       </Card>
     </Section>
   );
@@ -713,10 +810,34 @@ function ButtonShowcase() {
 }
 
 // ---------------------------------------------------------------------------
+function DesignDecisions() {
+  return (
+    <Section title="Design Decisions">
+      <Card>
+        <div className="font-mono text-text-tertiary text-xs space-y-1 leading-relaxed">
+          <div>
+            <span className="text-text-secondary">// Why dark theme?</span>{" "}
+            工業監控介面標準（Grafana/Datadog/Tesla），警報色在深底對比最強
+          </div>
+          <div>
+            <span className="text-text-secondary">// Why indicator bar?</span>{" "}
+            左側 2px bar 不搶 header 視線，與 dot/字色形成三層警示語意
+          </div>
+          <div>
+            <span className="text-text-secondary">// Why elevation bg?</span>{" "}
+            用 bg 層次表達深度比 shadow 更乾淨，避免 dashboard 卡片浮起的新手感
+          </div>
+        </div>
+      </Card>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 function Footer() {
   return (
     <footer className="mt-16 pt-8 border-t border-border-subtle text-text-tertiary text-xs num space-y-1">
-      <div>Tailwind: v3.4.x | React: 19.x | Vite: 8.x | Build: T3.1.1 design system showcase</div>
+      <div>Tailwind: v3.4.x | React: 19.x | Vite: 8.x | Build: T3.1.2 dashboard hero + design system</div>
       <div>// TODO(T3.3): 取代為 Dashboard route</div>
       <div>// TODO(T3.4): Chart Preview 換成 Recharts MetricChart</div>
     </footer>

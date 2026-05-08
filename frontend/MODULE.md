@@ -83,7 +83,25 @@ PondCard 是 Dashboard 主視覺元件，三狀態（normal/warning/critical）�
 - **token 健康**：每個 glow token 至少在「三 Card 之一 + showcase」兩處使用，不會有 orphan
 - **視覺穩定**：警示池和正常池的卡片結構一致，差異只在配色 + indicator bar，掃視時不需重新適應佈局
 
+#### Dashboard Layout 規約（T3.1.2 落地）
 
+| 規約 | 值 | 對應實作 |
+|------|----|---------|
+| Sticky nav | 永久存在於所有 pages，64px 高 | `components/layout/Header.tsx` |
+| 主內容區寬度上限 | `max-w-[1440px] mx-auto` | hero / spec / 任何 page 容器 |
+| 主內容區水平 padding | `px-8 lg:px-12` | 同上 |
+| 區塊間距基準 | `space-y-6`（24px） | hero 內 grid → chart |
+| 響應式斷點 | `md` (768px) / `lg` (1024px) | PondCard grid `md:grid-cols-3` |
+| Tab active 視覺 | `border-b-2 border-accent-primary` | Header tabs |
+| Tab active ARIA | `aria-current="page"` | Header tabs |
+
+**無障礙原則**：所有狀態變化（active tab / pulse alert / disabled button）必須**同時用視覺 + ARIA 屬性表達**。視覺給看得見的人，ARIA 給輔助科技。範例：
+
+- Tab active：`border-b-2 border-accent-primary`（視覺）+ `aria-current="page"`（ARIA）
+- StatusDot critical：`animate-status-pulse`（視覺）+ `role="status" aria-label="status critical"`（ARIA）
+- Bell badge：`bg-status-critical` 紅點（視覺）+ `aria-label="Notifications (2 open)"`（ARIA）
+
+### 2. 自刻 vs shadcn/ui 邊界
 
 | 類別 | 來源 | T3.x 階段 |
 |------|------|----------|
