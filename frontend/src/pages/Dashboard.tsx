@@ -208,9 +208,9 @@ export function Dashboard() {
 
         {pondsLoading && ponds.length === 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <LoadingCard rows={4} />
-            <LoadingCard rows={4} />
-            <LoadingCard rows={4} />
+            <LoadingCard variant="pondCard" />
+            <LoadingCard variant="pondCard" />
+            <LoadingCard variant="pondCard" />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

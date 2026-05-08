@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900">
+  <rect width="1440" height="900" fill="#0A0E1A"/>
+  <text x="720" y="430" fill="#9CA3AF" font-family="JetBrains Mono, monospace" font-size="32" text-anchor="middle">PLACEHOLDER</text>
+  <text x="720" y="480" fill="#6B7280" font-family="JetBrains Mono, monospace" font-size="18" text-anchor="middle">01-dashboard.png — capture at /dashboard</text>
+  <text x="720" y="510" fill="#6B7280" font-family="JetBrains Mono, monospace" font-size="14" text-anchor="middle">see screenshots/README.md</text>
+</svg>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
+import { toast } from "sonner";
+
 import { resolveAlert } from "@/api/alerts";
 import { ApiError } from "@/api/client";
 import { listReadings } from "@/api/readings";
@@ -14,7 +16,7 @@ import { MetricDisplay } from "@/components/ui/MetricDisplay";
 import { OpenAlertsList } from "@/components/ui/OpenAlertsList";
 import { PondInfoSidebar } from "@/components/ui/PondInfoSidebar";
 import { RangeTabs, type RangeValue } from "@/components/ui/RangeTabs";
-import { useApiError } from "@/hooks/useApiError";
+import { apiErrorToMessage, useApiError } from "@/hooks/useApiError";
 import { useDashboardPolling } from "@/hooks/useDashboardPolling";
 import { useAlertsStore } from "@/stores/alertsStore";
 import { usePondsStore } from "@/stores/pondsStore";
@@ -52,12 +54,20 @@ export function PondDetail() {
   const loadOpenAlerts = useAlertsStore((s) => s.loadOpenAlerts);
   const refreshAlerts = useAlertsStore((s) => s.refreshAlerts);
 
-  // 走 api 直連讓失敗能 throw 給 OpenAlertsList 內部 inline error 處理（D4=B）
-  // 成功後 refreshAlerts() 同步 store openAlerts list（移除已 resolved 那筆）
+  // T3.5：toast 為 primary feedback；OpenAlertsList 仍保留 inline error fallback
+  // （toast 自動消失、inline 不丟失資訊）。失敗時 throw 給 OpenAlertsList 顯 inline。
   const handleResolveAlert = useCallback(
     async (alertId: number) => {
-      await resolveAlert(alertId);
-      await refreshAlerts();
+      try {
+        await resolveAlert(alertId);
+        toast.success("已標記處理");
+        await refreshAlerts();
+      } catch (err: unknown) {
+        const apiErr =
+          err instanceof ApiError ? err : new ApiError("unknown_error", String(err), 0);
+        toast.error(apiErrorToMessage(apiErr) ?? "標記失敗");
+        throw apiErr; // 讓 OpenAlertsList catch 顯示 inline error
+      }
     },
     [refreshAlerts],
   );

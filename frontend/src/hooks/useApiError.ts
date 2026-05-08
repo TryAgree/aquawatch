@@ -34,8 +34,14 @@ interface UseApiErrorResult {
 }
 
 export function useApiError(error: ApiError | null): UseApiErrorResult {
-  if (error === null) return { message: null };
-  const friendly = ERROR_CODE_MESSAGES[error.code];
-  // fallback：找不到對映顯示原 message（已是後端中文 message）
-  return { message: friendly ?? error.message };
+  return { message: apiErrorToMessage(error) };
+}
+
+/**
+ * Pure function 版（T3.5）：可在 callback / store / 非元件層使用，
+ * 與 useApiError hook 共用同一 mapping table。
+ */
+export function apiErrorToMessage(error: ApiError | null): string | null {
+  if (error === null) return null;
+  return ERROR_CODE_MESSAGES[error.code] ?? error.message;
 }

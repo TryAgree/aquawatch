@@ -203,13 +203,13 @@ Active page-level state（active pond / 篩選器 / 排序 等）以 **URL searc
 
 實作模板：見 `src/pages/Dashboard.tsx`（`?pond=N` 與 `usePondsStore.activePondId` 同步）。
 
-#### Polling 慣例（T3.3 落地）
+#### Polling 慣例（T3.3 落地，T3.5 visibility 升級）
 
 - **間隔**：30s（30000ms），由 `useDashboardPolling` hook 統一驅動
 - **AbortController 守備**：每次 tick 建立新 controller；切池或 unmount 時 abort 舊 request
   - 避免「使用者快速切 tab，舊 pond 的 polling response 蓋掉新 pond 畫面」
   - axios client 函式（`listReadings` / `getPondLatest`）接 `signal?: AbortSignal` optional 參數
-- **Tab visible / hidden 不處理**（YAGNI；T3.5 RWD 階段才加 `visibilitychange` 暫停）
+- **Tab visibility 暫停（T3.5 D5=A）**：`visibilitychange` listener 在 `document.visibilityState === "hidden"` 時 `clearInterval + abort`；切回時立即 `onRefresh` + 重啟 interval。最省資源、不錯過資料
 - **不引入** React Query / SWR（T3.2 D2=A 裁示）
 
 #### Metric → token mapping（T3.4 落地）
@@ -223,6 +223,31 @@ Active page-level state（active pond / 篩選器 / 排序 等）以 **URL searc
 | `temp` | `var(--chart-temp)` | `°C` | `auto` |
 
 `?range=1h|24h|7d` 走 URL searchParams（與 active pond `?pond=N` 同 pattern：URL 是 source of truth）。
+
+#### Toast 規約（T3.5 落地）
+
+- **Single source**：用 `sonner`（`<Toaster theme="dark" position="top-right" richColors closeButton>` 在 `main.tsx` 掛一次）
+- **不混 native** `alert()` / `window.alert` / `confirm`
+- **三層語意**：
+  - `toast.success("已標記處理")` — 成功 mutation feedback
+  - `toast.error(message, { duration: 8000 })` — 失敗或 critical 警報；duration 拉長給使用者讀
+  - `toast.warning(message, { duration: 5000 })` — warning 警報
+  - `info` 級警報不 toast（噪音控制）
+- **與 inline error 並存**：toast 自動消失，inline 不丟失資訊；大型 mutation feedback 兩者並掛
+- **新警報自動 toast**：`useNewAlertsToast` 訂閱 `useAlertsStore.openAlerts`：
+  - 初次載入靜默（用 `useRef` 標 `isInitialLoad`）
+  - 後續 polling 引入新 alert ID set → diff 找新增者觸發 toast
+- **樣式覆寫**：`toastOptions.classNames` + `!` 強制覆寫 sonner inline style，對齊 `--bg-overlay` / `--border-default`
+
+#### Empty states 文案（T3.5 落地）
+
+統一文案常數：`src/lib/emptyStates.ts`
+- `EMPTY_NO_READINGS` — 池無 readings：「等待感測器資料中…」
+- `EMPTY_NO_OPEN_ALERTS` — 池無未處理警報：「✓ 目前無未處理警報」
+- `EMPTY_NO_FILTER_RESULTS` — 全列表頁無結果：「此篩選條件下無警報」
+- `EMPTY_INSUFFICIENT_TREND` — chart < 2 點：「尚無足夠讀數可繪製趨勢（需至少 2 筆）」
+
+新加 empty state 場景必須走此檔，避免散落多份文案。
 
 #### 測試組織約定（T3.4 補強）
 

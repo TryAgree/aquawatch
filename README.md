@@ -16,6 +16,20 @@
 
 ---
 
+## Screenshots
+
+> T3.5 commit 為 placeholder SVG（`frontend/screenshots/`）；正式截圖規格與補圖流程見 [`frontend/screenshots/README.md`](frontend/screenshots/README.md)。
+
+| Dashboard | PondDetail |
+|-----------|------------|
+| ![dashboard](frontend/screenshots/01-dashboard.svg) | ![pond detail](frontend/screenshots/02-pond-detail.svg) |
+
+| Alerts | Design System |
+|--------|---------------|
+| ![alerts](frontend/screenshots/03-alerts-list.svg) | ![design system](frontend/screenshots/04-design-system.svg) |
+
+---
+
 ## Quick Start
 
 ```bash
