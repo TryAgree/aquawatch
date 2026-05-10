@@ -28,15 +28,15 @@
 
 ## Screenshots
 
-> T3.5 commit 為 placeholder SVG（`frontend/screenshots/`）；正式截圖規格與補圖流程見 [`frontend/screenshots/README.md`](frontend/screenshots/README.md)。
+> T6.4 production 截圖（PNG，1440×900 viewport）；補圖規格與流程見 [`frontend/screenshots/README.md`](frontend/screenshots/README.md)。
 
 | Dashboard | PondDetail |
 |-----------|------------|
-| ![dashboard](frontend/screenshots/01-dashboard.svg) | ![pond detail](frontend/screenshots/02-pond-detail.svg) |
+| ![dashboard](frontend/screenshots/01-dashboard.png) | ![pond detail](frontend/screenshots/02-pond-detail.png) |
 
 | Alerts | Design System |
 |--------|---------------|
-| ![alerts](frontend/screenshots/03-alerts-list.svg) | ![design system](frontend/screenshots/04-design-system.svg) |
+| ![alerts](frontend/screenshots/03-alerts-list.png) | ![design system](frontend/screenshots/04-design-system.png) |
 
 ---
 
@@ -208,7 +208,7 @@ uv export --no-dev --no-emit-project --no-hashes 2>/dev/null \
 git commit -am "chore(deploy): refresh requirements.prod.txt"
 ```
 
-> 📷 部署完截圖：依 [`frontend/screenshots/README.md`](frontend/screenshots/README.md) 流程拍 4 張 production PNG 取代 SVG placeholder，並把主 README 圖片副檔名從 `.svg` 改 `.png`。
+> 📷 截圖更新流程見 [`frontend/screenshots/README.md`](frontend/screenshots/README.md)。
 
 ---
 
