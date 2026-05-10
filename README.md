@@ -12,7 +12,7 @@
 
 ## 🌊 Live Demo
 
-**[https://aquawatch-frontend.vercel.app](https://aquawatch-frontend.vercel.app)** ← TODO(T6.4-handoff): 替換真實 URL
+**[https://aquawatch-ten.vercel.app](https://aquawatch-ten.vercel.app)**
 
 > ⚠️ **首次載入需等 30 秒**：後端 Render free tier 在閒置 15 分鐘後 sleep，cold start 約 30s 才回應第一個請求。
 >
@@ -164,28 +164,28 @@ uv run pytest --cov=app --cov=simulator --cov-report=term-missing
    - **Environment Variables**:
      - `VITE_API_BASE_URL` = `https://aquawatch-backend-xxxx.onrender.com/api/v1`（Step 1 取得的 URL）
 4. Deploy → 等 build（~1-2 分鐘）
-5. 取得 frontend URL（例：`https://aquawatch-frontend.vercel.app`）
+5. 取得 frontend URL（例：`https://aquawatch-ten.vercel.app`）
 6. **驗證**：
    ```bash
    # SPA fallback 確認（直接訪問 deep link 不會 404）
-   curl -I https://aquawatch-frontend.vercel.app/pond/1
+   curl -I https://aquawatch-ten.vercel.app/pond/1
    # 期待：HTTP/2 200（Vercel 走 rewrites 回 index.html）
    ```
 
 ### Step 3: 串接 CORS（互填 URL）
 
 1. 回 Render Dashboard → 此 service → **Environment** → 編輯：
-   - `CORS_ALLOW_ORIGINS` = `https://aquawatch-frontend.vercel.app`（Step 2 取得的 URL）
+   - `CORS_ALLOW_ORIGINS` = `https://aquawatch-ten.vercel.app`（Step 2 取得的 URL）
 2. Manual Deploy 或等自動重啟（~30s）
 3. **驗證**：
    ```bash
    # CORS preflight check
    curl -i -X OPTIONS https://aquawatch-backend-xxxx.onrender.com/api/v1/ponds \
-     -H "Origin: https://aquawatch-frontend.vercel.app" \
+     -H "Origin: https://aquawatch-ten.vercel.app" \
      -H "Access-Control-Request-Method: GET"
-   # 期待：access-control-allow-origin: https://aquawatch-frontend.vercel.app
+   # 期待：access-control-allow-origin: https://aquawatch-ten.vercel.app
    ```
-4. 打開 `https://aquawatch-frontend.vercel.app` → 三池資料應正常載入（DevTools Network 無 CORS 錯誤）
+4. 打開 `https://aquawatch-ten.vercel.app` → 三池資料應正常載入（DevTools Network 無 CORS 錯誤）
 
 ### 環境變數總表
 
