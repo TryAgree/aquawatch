@@ -198,6 +198,9 @@ export function MetricChart({
 
   return (
     <div className="relative" style={{ height }}>
+      {/* minWidth/minHeight={0}: 抑制 Recharts mount-time warning（ResizeObserver
+          首次測量回 -1）。實測仍會偶發 warning，屬上游 cosmetic 行為，
+          不影響功能；勿再加 ref + useState 條件渲染來「修」，得不償失。 */}
       <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
         <LineChart data={data} margin={{ top: 16, right: 24, bottom: 24, left: 8 }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
