@@ -198,7 +198,7 @@ export function MetricChart({
 
   return (
     <div className="relative" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
         <LineChart data={data} margin={{ top: 16, right: 24, bottom: 24, left: 8 }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
           <XAxis
