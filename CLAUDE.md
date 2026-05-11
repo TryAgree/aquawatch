@@ -16,6 +16,14 @@
 
 讀完後，**用 3 句話以內**摘要本次任務的範圍，再開始動工。
 
+### 建議安裝的 Claude Code skills（個人工具，已 gitignore）
+
+裝到 `.claude/skills/<name>/`，重啟 Claude Code 後可用 `/<name>` 觸發或被自動帶起：
+
+| Skill | 用途 | 安裝指令 |
+|-------|------|---------|
+| `code-review-skill` | React 19 + TS + Python 多語言深度 review（14000+ 行指引） | `git clone --depth 1 https://github.com/awesome-skills/code-review-skill.git .claude/skills/code-review-skill && rm -rf .claude/skills/code-review-skill/.git` |
+
 ---
 
 ## 2. 工作流程（嚴格遵守）

@@ -91,6 +91,9 @@ reports/*.pdf
 !.vscode/settings.json
 !.vscode/extensions.json
 .idea/
+# Claude Code 工具（skills / 本地設定）— 個人工具，不入 repo
+# 安裝清單見 CLAUDE.md §1「建議安裝的 skills」
+.claude/
 *.swp
 *.swo
 *~
